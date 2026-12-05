@@ -7,7 +7,8 @@ Knock your rival off the ice. Each hit raises their percentage; the higher it is
 Three lives each, three maps, three penguin classes.
 
 > **Status:** the core runs in simulation. It has **not** been built with Vivado or tested on the board yet.
-> Menus, real maps, HUD, art and weapon crates are placeholders while the team works on them.
+> The three stage backgrounds are in. Penguin sprites, HUD, menus, two of the three platform layouts
+> and weapon crates are placeholders while the team works on them.
 
 ## Controls
 
@@ -37,6 +38,18 @@ python3 sim/run.py frame --frames 30 --hold "D,["
 
 The second command writes `build/frame.png`, the picture produced by the VGA pins.
 
+## Pictures
+
+`art/source/` holds the PNGs; `mem/*.mem` holds the ROM data made from them (already committed).
+After changing a picture:
+
+```bash
+python3 tools/art_convert.py --preview
+```
+
+Backgrounds are stored at half size (330 x 175) with a 63-colour palette per map and ordered dithering;
+all pictures together take about 2.5 Mb of data (71 of the FPGA's 135 block RAMs in a Yosys estimate).
+
 ## Build and run on the board
 
 Needs Vivado with Artix-7 support (Windows or Linux), from the repository root:
@@ -54,7 +67,7 @@ Connect a VGA monitor, plug a wired USB keyboard into **J5 (USB HOST)**, and kee
 |---|---|
 | `rtl/` | the design, one module per file; top is `arena_top.sv` |
 | `sim/` | testbenches and `run.py` |
-| `mem/` | ROM contents (font; art later) |
+| `mem/` | ROM contents (font, pictures) |
 | `constr/`, `scripts/` | pin constraints, Vivado build |
 | `art/source/` | pictures to be converted into ROMs |
 | `docs/design/reference/` | screenshots of the browser game: the look the board version aims for |
@@ -68,7 +81,7 @@ Connect a VGA monitor, plug a wired USB keyboard into **J5 (USB HOST)**, and kee
 | Pannatorn | lead; game logic, keyboard, integration |
 | Pinyapad | game design, maps, classes, HUD and menu graphics |
 | Chaiwat | menu flow, map/class selection, weapons and crates |
-| Akarawit | art conversion, arena drawing, camera |
+| Akarawit | penguin, weapon and effect drawing, camera |
 | Korn | verification and board testing |
 
 ## References

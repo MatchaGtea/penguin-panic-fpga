@@ -194,6 +194,76 @@ module menu_video (
 );
 ```
 
+## ROM รูปภาพ (lead, ข้อมูลจาก `tools/art_convert.py`)
+
+ทุกตัวตอบหลัง input 1 clock
+
+### `arena_art`
+
+```systemverilog
+module arena_art (
+    input  wire        clk,
+    input  wire [1:0]  map_id,
+    input  wire [8:0]  scene_x,         // 0..329 (world x / 4)
+    input  wire [7:0]  scene_y,         // 0..174 (world y / 4)
+    output wire [11:0] color            // valid ONE clock after the address
+);
+```
+
+### `sprite_art`
+
+```systemverilog
+module sprite_art (
+    input  wire        clk,
+    input  wire [1:0]  a_class,
+    input  wire        a_p2,
+    input  wire [2:0]  a_pose, a_frame,
+    input  wire [4:0]  a_u, a_v,
+    output wire        a_opaque,
+    output wire [11:0] a_color,
+    input  wire [1:0]  b_class,
+    input  wire        b_p2,
+    input  wire [2:0]  b_pose, b_frame,
+    input  wire [4:0]  b_u, b_v,
+    output wire        b_opaque,
+    output wire [11:0] b_color
+);
+```
+
+### `gun_art`
+
+```systemverilog
+module gun_art (
+    input  wire        clk,
+    input  wire [2:0]  a_weapon,
+    input  wire        a_recoil,
+    input  wire [4:0]  a_u,
+    input  wire [3:0]  a_v,
+    output wire        a_opaque,
+    output wire [11:0] a_color,
+    input  wire [2:0]  b_weapon,
+    input  wire        b_recoil,
+    input  wire [4:0]  b_u,
+    input  wire [3:0]  b_v,
+    output wire        b_opaque,
+    output wire [11:0] b_color
+);
+```
+
+### `prop_art`
+
+```systemverilog
+module prop_art (
+    input  wire        clk,
+    input  wire        parachute,
+    input  wire [1:0]  frame,
+    input  wire [4:0]  u,
+    input  wire [5:0]  v,
+    output wire        opaque,
+    output wire [11:0] color
+);
+```
+
 ### `hud_art`
 
 ```systemverilog
@@ -203,8 +273,8 @@ module hud_art (
     input  wire [2:0]  index,
     input  wire        is_p2,
     input  wire [4:0]  x, y,            // inside the picture, top-left = 0,0
-    output logic       opaque,
-    output logic [11:0] color
+    output wire        opaque,
+    output wire [11:0] color
 );
 ```
 
@@ -216,10 +286,12 @@ module menu_art (
     input  wire [1:0]  kind,
     input  wire [1:0]  index,
     input  wire [7:0]  x, y,
-    output logic       opaque,
-    output logic [11:0] color
+    output wire        opaque,
+    output wire [11:0] color
 );
 ```
+
+## โมดูลวาดสนามและกล้อง
 
 ### `arena_video`
 

@@ -1,4 +1,4 @@
-# งานของ Akarawit — ภาพพื้นหลัง, สไปรต์, วาดสนาม และกล้อง
+# งานของ Akarawit — วาดตัวละคร ปืน กระสุน และของในสนาม
 
 > อ่านไฟล์นี้จบแล้วต้องเริ่มงานได้เลย ไม่ต้องรู้อะไรมาก่อน · branch ของคุณ: `akarawit/art-video`
 
@@ -74,8 +74,10 @@ stateDiagram-v2
 
 ## 2. หน้าที่ของคุณ
 
-คุณทำให้เกมมีหน้าตา: แปลงภาพจากเกมเว็บเป็น ROM แล้ววาดฉาก, แพน้ำแข็ง, กล่อง, เพนกวิน, กระสุน ตอนนี้ `arena_video` วาดเป็นสี่เหลี่ยมสีเรียบ (ใช้ได้จริง ค่อยๆ แทนทีละอย่าง) `arena_camera` ทำงานแล้วจากดีไซน์เดิม
-ลำดับความสำคัญ: 1) พื้นหลัง 3 แผนที่ 2) สไปรต์เพนกวิน + ปืนในมือ 3) `hud_art` (Pinyapad รออยู่) 4) กล่อง กระสุน floe 5) `menu_art` 6) เอฟเฟกต์ · กล้องทำให้เหมือนเว็บแล้ว
+คุณทำให้ของที่ขยับได้มีหน้าตา: เพนกวินพร้อมแอนิเมชัน ปืนในมือ กระสุน กล่องอาวุธ แพน้ำแข็ง และเอฟเฟกต์
+**ของที่เสร็จแล้ว (lead ทำ)**: ตัวแปลงภาพ, ฉากหลัง 3 แมพ (`arena_art`), ทะเล และ ROM รูปทุกอย่าง (`sprite_art`, `gun_art`, `prop_art`)
+คุณแค่ **คำนวณว่าพิกเซลจอนี้ตรงกับจุดไหนของรูป แล้วเรียก ROM และซ้อนชั้น** ใน `arena_video` ตอนนี้ตัวละครยังเป็นสี่เหลี่ยม
+ลำดับความสำคัญ: 1) สไปรต์เพนกวิน + แอนิเมชัน 2) ปืนในมือ 3) กระสุน กล่อง floe 4) เอฟเฟกต์ · กล้องทำให้เหมือนเว็บแล้ว
 
 ## 3. ติดตั้งเครื่องมือ (ครั้งเดียว) — ใช้ Mac หรือ Windows ก็ได้ ไม่ต้องมี Vivado และไม่ต้องมีบอร์ด
 
@@ -155,24 +157,18 @@ git merge origin/main
 
 **ไฟล์ที่คุณเป็นเจ้าของ (แก้/สร้างได้เฉพาะรายการนี้ + `docs/report/akarawit.md`)**
 
-- `tools/art_convert.py`
-- `art/source/`
-- `mem/ (ไฟล์ .mem ใหม่ของคุณ ห้ามแก้ font8x8.mem)`
-- `rtl/arena_art.sv`
 - `rtl/arena_video.sv`
 - `rtl/arena_camera.sv`
-- `rtl/hud_art.sv`
-- `rtl/menu_art.sv`
 - `sim/tb_arena_video.sv`
 
 **ไฟล์ที่ควรอ่าน**
 
 - `docs/design/reference/*.png` (**หน้าตาเป้าหมาย**)
-- `art/source/README.md` และ `art/source/manifest.json`
-- `legacy/knockback-arena/rtl/arena_art.sv` + `arctic_scene.mem` (ตัวอย่าง block ROM + palette ที่ใช้ได้)
-- `legacy/knockback-arena/rtl/arena_video.sv` (ตัวอย่างวาดหลายชั้น)
+- `rtl/sprite_art.sv`, `rtl/gun_art.sv`, `rtl/prop_art.sv` (อ่านคอมเมนต์หัวไฟล์)
+- `rtl/arena_art.sv` (ตัวอย่าง block ROM + palette), `tools/art_convert.py` (ภาพกลายเป็น ROM อย่างไร ใช้ตอบ Q&A)
 - `rtl/penguin_pkg.sv` (`ANIM_*`, `W_*`)
 - `rtl/arena_top.sv` (VGA output และ latency)
+- เกมเว็บ `game.js`: `drawPenguinSprite` (~บรรทัด 4146), `getWeaponHandPos` (~1022), `renderArenaWorld` (~5229)
 
 **ห้ามแก้**: ไฟล์อื่นทั้งหมด โดยเฉพาะ `rtl/penguin_pkg.sv`, `rtl/arena_top.sv`, `rtl/arena_game.sv`, `sim/run.py`, `legacy/`
 
@@ -223,121 +219,114 @@ module arena_camera (
 );
 ```
 
-`arena_art` ใช้โดย `arena_video` เท่านั้น (คุณเป็นเจ้าของทั้งคู่) เปลี่ยน port ได้ตามใจ เพิ่มโมดูลย่อยในไฟล์ใหม่ `rtl/art_*.sv` ได้
+ROM ที่คุณสร้าง instance ใน `arena_video` (เจ้าของ lead ห้ามแก้ไฟล์ ถ้าต้องการรูปเพิ่มให้แจ้ง lead) ทุกตัวตอบ **หลัง input 1 clock**:
 
 ```systemverilog
-module arena_art (
+module sprite_art (
     input  wire        clk,
-    input  wire [1:0]  map_id,
-    input  wire [8:0]  scene_x,         // 0..329 (world x / 4)
-    input  wire [7:0]  scene_y,         // 0..174 (world y / 4)
-    output logic [11:0] color           // valid ONE clock after the address
-);
-```
-
-`hud_art` และ `menu_art` **Pinyapad เป็นคนเรียกใช้ ห้ามเปลี่ยน port** คุณเปลี่ยนไส้ในจากสีทึบเป็น ROM:
-
-```systemverilog
-module hud_art (
-    input  wire        clk,
-    input  wire        is_weapon,
-    input  wire [2:0]  index,
-    input  wire        is_p2,
-    input  wire [4:0]  x, y,            // inside the picture, top-left = 0,0
-    output logic       opaque,
-    output logic [11:0] color
+    input  wire [1:0]  a_class,
+    input  wire        a_p2,
+    input  wire [2:0]  a_pose, a_frame,
+    input  wire [4:0]  a_u, a_v,
+    output wire        a_opaque,
+    output wire [11:0] a_color,
+    input  wire [1:0]  b_class,
+    input  wire        b_p2,
+    input  wire [2:0]  b_pose, b_frame,
+    input  wire [4:0]  b_u, b_v,
+    output wire        b_opaque,
+    output wire [11:0] b_color
 );
 ```
 
 ```systemverilog
-module menu_art (
+module gun_art (
     input  wire        clk,
-    input  wire [1:0]  kind,
-    input  wire [1:0]  index,
-    input  wire [7:0]  x, y,
-    output logic       opaque,
-    output logic [11:0] color
+    input  wire [2:0]  a_weapon,
+    input  wire        a_recoil,
+    input  wire [4:0]  a_u,
+    input  wire [3:0]  a_v,
+    output wire        a_opaque,
+    output wire [11:0] a_color,
+    input  wire [2:0]  b_weapon,
+    input  wire        b_recoil,
+    input  wire [4:0]  b_u,
+    input  wire [3:0]  b_v,
+    output wire        b_opaque,
+    output wire [11:0] b_color
+);
+```
+
+```systemverilog
+module prop_art (
+    input  wire        clk,
+    input  wire        parachute,
+    input  wire [1:0]  frame,
+    input  wire [4:0]  u,
+    input  wire [5:0]  v,
+    output wire        opaque,
+    output wire [11:0] color
 );
 ```
 
 ## 7. Spec
 
-### 7.1 ระบบพิกัด (สำคัญที่สุด ทำให้เหมือนเว็บได้พอดี)
+### 7.1 ระบบพิกัดและจังหวะ (อ่านก่อน)
 
-- พิกัดโลกบอร์ด = พิกัดเว็บ x2 → **1 พิกเซลของภาพต้นฉบับ = 2 หน่วยโลก**
-- stub `arena_video` แปลงจอ→โลกให้แล้ว (`world_x/world_y`) และกล้อง (`arena_camera`) ซูมแบบเดียวกับเว็บ (`camera_span` = 256/zoom, 251..474)
+- พิกัดโลกบอร์ด = พิกัดเว็บ x2 → **1 พิกเซลของรูปต้นฉบับ = 2 หน่วยโลก**
+- stub `arena_video` แปลงจอ→โลกให้แล้ว (`world_x/world_y`) และกล้องซูมแบบเดียวกับเว็บ
+- **latency 2 clock พอดี**:
+  - clock 1: จาก `world_x, world_y` (ค่า **ก่อน** register แบบเดียวกับที่ `scene_x` ใช้) คำนวณ u,v แล้วต่อเข้า ROM
+  - clock 2: ROM ตอบ → เลือกชั้นบนสุดที่ `opaque` → register ออก `rgb`
+- **ต้องเช็กช่วงของ u,v เอง** ก่อนใช้ผล: `sprite_art` รับแค่ 5 บิตและไม่เช็กช่วง ค่าติดลบหรือเกิน 31 จะวนกลับมาอ่านผิดที่ ให้คำนวณ `in_frame` ตอน clock 1 แล้ว register ไปใช้คู่กับ `opaque` ตอน clock 2
+- ROM มี 2 port: **a = P1, b = P2** ใช้ instance เดียว อย่าสร้างสองตัว (กิน block RAM เท่าตัว)
 
-### 7.2 tools/art_convert.py
+### 7.2 สไปรต์เพนกวิน
 
-- ใช้ Pillow ได้: `python3 -m pip install pillow` (commit ไฟล์ `.mem` ที่ได้ด้วย คนอื่นจะได้ไม่ต้องลง)
-- ผลลัพธ์เป็นไฟล์ hex สำหรับ `$readmemh` (พื้นหลังใช้ palette เช่น 64 สี → RGB 4:4:4)
-
-**พื้นหลัง** `stages/basic.png` (map 0), `gaps.png` (1), `layers.png` (2) ขนาด 660x350
-- ภาพครอบโลก (0,0)-(1319,699) ย่อครึ่งเป็น 330x175 → address จาก `world >> 2` (stub ส่ง `scene_x, scene_y` ให้แบบนี้แล้ว)
-- นอกภาพใช้สีพื้นของแผนที่: `#7b99b6`, `#66819c`, `#0e2038`
-- ทะเล: world y >= 588 ผสมสีน้ำเงินเข้มทับภาพ (เว็บใช้ rgba(14,34,58,0.42) ประมาณ `(bg*9 + sea*7) >> 4`) และขีดเส้นสว่างที่ขอบน้ำ
-- ถ้าภาพดูแตกเกินไปและ BRAM เหลือ ลองเก็บ 660x350 แบบ 4 บิต (924 Kb ต่อแผนที่)
-
-**สไปรต์** `sprites/<class>-<p1|p2>-<state>.png` เฟรม 32x32 เรียงซ้าย→ขวา วาดเทียบจุดเท้า `cx = p_x+16`, `feet = p_y+40`:
+เฟรม 32x32 หันขวา วาดเทียบจุดเท้า `cx = p_x+16`, `feet = p_y+40`:
 
 ```text
-k = (world_x - cx) >>> 1        m = (world_y - feet) >>> 1     (หน่วยพิกเซลภาพ, ปัดลง)
-หันขวา:  u = k + 15      หันซ้าย: u = 14 - k
-v = m + 29               วาดเมื่อ 0 <= u,v <= 31 และพิกเซลไม่โปร่งใส
+k = (world_x - cx) >>> 1        m = (world_y - feet) >>> 1     (หน่วยพิกเซลรูป)
+หันขวา (p_face=1):  u = k + 15      หันซ้าย: u = 14 - k
+v = m + 29                          วาดเมื่อ 0 <= u,v <= 31 และ opaque
 ```
 
-| `p_anim` | ไฟล์ state | เฟรม | เปลี่ยนเฟรมทุก (tick) |
+| `p_anim` | `pose` ของ `sprite_art` | เฟรม | เปลี่ยนเฟรมทุก (tick) |
 |---|---|---|---|
-| 0 idle | idle | 4 | 10 |
-| 1 run | run | 6 | 5 |
-| 2 jump | jump | 2 | 8 |
-| 3 fall, 6 slam | fall | 2 | 9 |
-| 4 slide | slide | 3 | 4 |
-| 5 dash | dash | 3 | 4 |
-| 7 glide | double_jump | 4 | 5 |
-| `p_hurt=1` (ทับท่าอื่น) | hurt | 3 | 6 |
+| 0 idle | 0 | 4 | 10 |
+| 1 run | 1 | 6 | 5 |
+| 2 jump | 2 | 2 | 8 |
+| 3 fall, 6 slam | 3 | 2 | 9 |
+| 4 slide | 4 | 3 | 4 |
+| 5 dash | 5 | 3 | 4 |
+| 7 glide | 6 (double_jump) | 4 | 5 |
+| `p_hurt=1` (ทับท่าอื่น) | 7 | 3 | 6 |
 
-**ปืนในมือ** `weapons/*.png` ขนาด 44x12 = 2 เฟรม 22x12 (ซ้าย=ปกติ ขวา=ถีบ ใช้เมื่อ `shot_flash` ของผู้เล่นนั้น: ช่อง 0..3 = P1)
-วาดทับตัวเพนกวิน เลือกตาม `weapon_id`:
+เฟรมต้องวนด้วยตัวนับของคุณ (เพิ่มทุก `tick`) และกลับเป็น 0 เมื่อเปลี่ยนท่า
+
+### 7.3 ปืนในมือ (`gun_art`)
+
+รูป 22x12 หันขวา `recoil=1` เมื่อกระสุนของคนนั้นเพิ่งออก (`shot_flash` ช่อง 0..3 = P1, 4..7 = P2)
 
 ```text
 หันขวา:  u = k - handX + gripX        หันซ้าย: u = -k - 1 - handX + gripX
 v = m + 10 + gripY
 handX: Agile 4, Heavy 5, High Jumper 4
 grip (x,y): pulse 6,8  rapid 6,8  heavy 5,8  rail 6,8  launcher 7,8  machine 6,8  shotgun 5,7
+วาดเมื่อ 0 <= u <= 21 และ 0 <= v <= 11 และ opaque
 ```
 
-**กล่องอาวุธ** `vfx/crate_idle.png` 16x15 → บนโลก 32x30 ที่ `(crate_x, crate_y)` · ตอน `crate_falling` ใช้ `vfx/crate_parachute.png` (4 เฟรม 28x36) → บนโลก 56x72 ที่ `(crate_x-12, crate_y-40)`
+ปืนวาดทับตัวเพนกวิน
 
-**HUD / เมนู**: ขนาดและความหมายของแต่ละ input อยู่ในคอมเมนต์หัวไฟล์ `hud_art.sv`, `menu_art.sv`
+### 7.4 กล่อง กระสุน floe เอฟเฟกต์
 
-### 7.3 งบ Block RAM (ความเสี่ยงใน proposal)
+- กล่องบนพื้น: `prop_art` parachute=0, `u = (world_x - crate_x) >>> 1`, `v = (world_y - crate_y) >>> 1` (16x15 → 32x30 บนโลก)
+- กล่องกำลังตก (`crate_falling`): parachute=1, `u = (world_x - (crate_x - 12)) >>> 1`, `v = (world_y - (crate_y - 40)) >>> 1` (28x36), frame วน 0..3 ทุก 8 tick
+- กระสุน (`shot_x/y` = กลางกระสุน) วาดเป็นรูปทรง ขนาดบนโลก: Pulse 14x6 `12'h7ff`, Rapid 14x4 `12'hfd5`, Heavy 20x8 `12'hf93`, Rail 24x8 `12'h5ef`, Launcher 20x8 `12'hf63`, Machine 16x4 `12'hfc4`, Shotgun 10x6 `12'hf74`, Snowball 12x12 ขาว
+- floe 52x30 หน่วยโลกที่ `(floe_x, floe_y)`: สีน้ำแข็งฟ้า มีหิมะขาวด้านบน ขอบทอง
+- `p_visible=0` ไม่วาด (กะพริบตอนอมตะ) · `p_chilled` อมฟ้า · `p_shockwave`, `p_flap` = เอฟเฟกต์วาดเป็นรูปทรง
 
-ชิปมีประมาณ 4,860 Kb ใช้ไม่เกิน ~3,900 Kb ค่าประมาณ:
-
-| ของ | Kb |
-|---|---|
-| พื้นหลัง 330x175x6 บิต x3 | 1,040 |
-| สไปรต์ 27 เฟรม x 6 ชุด x 32x32x4 บิต | 663 |
-| hud_art (รูปหน้า + ปืน) | 90 |
-| menu_art (thumbnail, รูปใหญ่, โลโก้, พื้น title) | 420 |
-
-บันทึกตัวเลขจริงจาก utilization report ไว้ใน report
-
-### 7.4 arena_video
-
-- ชั้นจากล่างขึ้นบน: พื้นหลัง → ทะเล → floe → กล่อง → เพนกวิน → ปืน → กระสุน/เอฟเฟกต์ (ภาพพื้นหลังมีแท่นวาดไว้แล้ว เมื่อใส่ภาพจริงให้**เลิกวาดแถบแท่นสีขาว** แต่ floe ต้องวาดเพราะขยับได้: 52x30 หน่วยโลก)
-- `p_visible=0` ไม่วาด (กะพริบตอนอมตะ) · `p_chilled` อมฟ้า · `p_shockwave`, `p_flap` = เอฟเฟกต์ (`vfx/shockwave.png`, `gale_gust.png`)
-- เลือกเฟรมแอนิเมชันด้วยตัวนับที่เพิ่มทุก `tick`
-- `shot_kind`: 0 Pulse, 1 Rapid, 2 Heavy, 3 Rail, 4 Launcher, 5 Machine, 6 Shotgun, 7 Snowball (`vfx/snowball.png`) · `shot_x/y` คือกลางกระสุน ขนาดเว็บ x2: Pulse 14x6 `#77ffff`, Rapid 14x4 `#ffdd55`, Heavy 20x8 `#ff9933`, Rail 24x8 `#55eeff`, Launcher 20x8 `#ff6633`, Machine 16x4 `#ffcc44`, Shotgun 10x6 `#ff7744`
-- **latency 2 clock พอดี**: clock 1 = แปลงพิกัดจอ→โลก + คำนวณ u,v + ออก address ให้ ROM (ROM แบบ synchronous), clock 2 = เลือกสีจาก palette ซ้อนชั้น แล้ว register
-- ROM แบบที่ Vivado จะใช้ block RAM:
-
-```systemverilog
-(* rom_style = "block" *) logic [5:0] image [0:57749];     // 330 x 175
-initial $readmemh("scene0.mem", image);      // ชื่อไฟล์เฉยๆ ไฟล์อยู่ใน mem/
-always_ff @(posedge clk) index <= image[address];
-```
+ชั้นจากล่างขึ้นบน: พื้นหลัง+ทะเล (ทำแล้ว) → floe → กล่อง → เพนกวิน → ปืน → กระสุน/เอฟเฟกต์
 
 ### 7.5 arena_camera
 
@@ -377,18 +366,19 @@ python3 sim/run.py frame --frames 30
 python3 sim/run.py tb_<ชื่อ>
 ```
 
-- `python3 sim/run.py frame --map 0 --classes 0,2 --out build/a.png` แล้วเปิดดู ลองทุกแผนที่ ทุกคลาส
-- `--hold D` ดูการเดิน, `--hold [` ดูกระสุน
-- `tb_arena_video`: ตรวจว่า `rgb` ออกหลัง `h,v` 2 clock (เช่น ตั้งตำแหน่งผู้เล่นแล้วตรวจสีที่พิกัดรู้ค่า)
+- `python3 sim/run.py frame --classes 0,2 --out build/a.png` แล้วเปิดดู ลองทุกคลาส
+- `--hold D` ดูการเดินและหันหน้า, `--hold "C,["` ดูปืนกับกระสุน, `--frames 5` กับ `--frames 12` ดูว่าเฟรมแอนิเมชันเปลี่ยน
+- เทียบกับ `docs/design/reference/flow-06*.png`
+- `tb_arena_video`: ตรวจว่า `rgb` ออกหลัง `h,v` 2 clock (ตั้งตำแหน่งผู้เล่นแล้วตรวจสีที่พิกัดรู้ค่า)
 
 ## 10. สิ่งที่ต้องส่ง — เปิด Pull Request ภายใน **พฤหัส 10 ธ.ค. 2026**
 
 ส่ง PR แรก (แม้ยังไม่ครบ) ภายใน **อังคาร 8 ธ.ค.** เพื่อให้เจอปัญหาตอนรวมเร็วๆ
 
-- [ ] tools/art_convert.py + mem ของพื้นหลัง 3 แผนที่
-- [ ] สไปรต์ 3 คลาส x 2 สี
-- [ ] arena_video ครบทุกชั้น
-- [ ] ตารางใช้ Block RAM ใน report
+- [ ] สไปรต์ 3 คลาส x 2 สี พร้อมแอนิเมชันและหันซ้ายขวา
+- [ ] ปืนในมือ
+- [ ] กระสุน กล่อง floe และเอฟเฟกต์
+- [ ] ภาพจาก simulation ใส่ report
 - [ ] `python3 sim/run.py all` ผ่านทั้งหมด
 - [ ] ไม่ได้แก้ไฟล์ของคนอื่น (ดูแท็บ "Files changed" ใน PR)
 - [ ] เขียนส่วนของตัวเองสำหรับ report: โมดูลทำอะไร, FSM/แผนภาพ, ปัญหาที่เจอและวิธีแก้ **พร้อมภาพ** (ใส่ใน `docs/report/<ชื่อ>.md`)
@@ -406,14 +396,8 @@ Before writing anything, read these files:
   rtl/penguin_pkg.sv, rtl/arena_top.sv, and the current versions of my files.
 
 You may ONLY create or edit these files:
-- tools/art_convert.py
-- art/source/
-- mem/ (ไฟล์ .mem ใหม่ของคุณ ห้ามแก้ font8x8.mem)
-- rtl/arena_art.sv
 - rtl/arena_video.sv
 - rtl/arena_camera.sv
-- rtl/hud_art.sv
-- rtl/menu_art.sv
 - sim/tb_arena_video.sv
 
 Rules:
@@ -432,8 +416,9 @@ Follow the specification in docs/tasks/03-akarawit.md section 7.
 
 ## 12. คำถามที่อาจโดนถามตอน Q&A (ตอบให้ได้ด้วยคำพูดตัวเอง)
 
-- Block RAM กับ LUT RAM ต่างกันอย่างไร ทำไม ROM อ่านช้า 1 clock?
+- Block RAM กับ LUT ต่างกันอย่างไร ทำไม ROM อ่านช้า 1 clock?
+- ทำไมใช้ ROM ตัวเดียวสอง port?
 - palette ช่วยประหยัดหน่วยความจำอย่างไร คำนวณให้ดู
-- กล้องซูมคำนวณพิกัดอย่างไร (fixed point Q8)?
+- จากพิกเซลจอรู้ได้อย่างไรว่าต้องอ่านจุดไหนของสไปรต์ (กลับซ้ายขวาอย่างไร)?
 - ลำดับการซ้อนชั้นภาพทำเป็นฮาร์ดแวร์อย่างไร (priority mux)?
-- 12-bit RGB ส่งออก VGA เป็นแอนะล็อกอย่างไร
+- กล้องซูมคำนวณอย่างไร?

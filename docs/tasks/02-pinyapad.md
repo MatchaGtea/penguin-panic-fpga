@@ -167,7 +167,7 @@ git merge origin/main
 - `docs/design/reference/*.png` (**หน้าตาเป้าหมาย** เปิดดูก่อนเริ่ม)
 - `rtl/penguin_pkg.sv`
 - `rtl/font_rom.sv` (ฟอนต์ 8x8: ตัวพิมพ์ใหญ่ ตัวเลข สัญลักษณ์)
-- `rtl/hud_art.sv`, `rtl/menu_art.sv` (ROM รูปภาพที่ Akarawit ทำให้คุณเรียกใช้)
+- `rtl/hud_art.sv`, `rtl/menu_art.sv` (ROM รูปภาพที่ lead ทำเสร็จแล้ว คุณเรียกใช้)
 - `rtl/player_physics.sv` (แท่นและค่าคลาสถูกใช้อย่างไร)
 - `rtl/arena_video.sv` (พิกัดโลก)
 - เกมเว็บ `game.js`: `CLASSES` (~บรรทัด 235), `STAGES` (~367), `kbPctColor` (~1047), `renderHud` (~5593), `renderMapVote` (~4816), `renderCharSelect` (~5020), `renderResult` (~5892)
@@ -249,7 +249,7 @@ module menu_video (
 );
 ```
 
-ROM รูปภาพ (เจ้าของ Akarawit, คุณสร้าง instance ใน hud_video / menu_video ได้เลย ตอนนี้เป็นสีทึบแทนรูป ผลลัพธ์ออกหลัง input 1 clock):
+ROM รูปภาพ (**เสร็จแล้ว มีรูปจริง** เจ้าของ lead คุณสร้าง instance ใน hud_video / menu_video ได้เลย ผลลัพธ์ออกหลัง input 1 clock · `opaque=0` คือไม่ต้องวาดพิกเซลนั้น):
 
 ```systemverilog
 module hud_art (
@@ -258,8 +258,8 @@ module hud_art (
     input  wire [2:0]  index,
     input  wire        is_p2,
     input  wire [4:0]  x, y,            // inside the picture, top-left = 0,0
-    output logic       opaque,
-    output logic [11:0] color
+    output wire        opaque,
+    output wire [11:0] color
 );
 ```
 
@@ -269,8 +269,8 @@ module menu_art (
     input  wire [1:0]  kind,
     input  wire [1:0]  index,
     input  wire [7:0]  x, y,
-    output logic       opaque,
-    output logic [11:0] color
+    output wire        opaque,
+    output wire [11:0] color
 );
 ```
 
@@ -282,7 +282,8 @@ module menu_art (
 
 ตัวอย่าง: แท่นในเว็บ `{ x1: 166, x2: 291, y: 179, oneWay: false }` → `{1'b0, 12'd332, 12'd582, 12'd358}`
 
-**Shipwreck ใส่ให้ครบแล้วใน stub** (ใช้เป็นตัวอย่าง) ภาพพื้นหลังของ Akarawit มีแท่นวาดอยู่แล้ว ถ้าตัวเลขตรง x2 เพนกวินจะยืนตรงกับภาพพอดี
+**Shipwreck ใส่ให้ครบแล้วใน stub** (ใช้เป็นตัวอย่าง) ภาพพื้นหลังทั้ง 3 แมพใส่ในเกมแล้วและมีแท่นวาดอยู่ในภาพ ถ้าตัวเลขตรง x2 เพนกวินจะยืนตรงกับภาพพอดี
+ตรวจด้วย `python3 sim/run.py frame --map 1 --platforms` เส้นสีม่วงคือแท่นของคุณ ต้องทับพื้นในภาพ
 คุณเพิ่ม Stone Floe (`id: 'gaps'`) และ Ice Cavern (`id: 'layers'`) จาก `STAGES` ใน `game.js`
 
 - `platform_row(map, n)` คืน `{drop_through, x0, x1, surface_y}` · `oneWay: true` → `drop_through = 1` · ปัจจุบัน stub ไม่สนใจ `map` ให้เปลี่ยนเป็น `case ({map, n})`
@@ -386,7 +387,7 @@ python3 sim/run.py tb_<ชื่อ>
 ```
 
 - `tb_arena_maps`: ทุกแผนที่ จุดเกิดต้องอยู่บนผิวแท่นจริง, `x0 < x1`, จุดกล่องอยู่เหนือแท่น, floe อยู่ในช่วง min..max
-- ดูภาพแต่ละแผนที่: `python3 sim/run.py frame --map 1 --out build/map1.png` (stub วาดแท่นเป็นแถบขาว)
+- ดูแท่นเทียบกับภาพ: `python3 sim/run.py frame --map 1 --platforms --out build/map1.png`
 - ดูภาพเมนู: `python3 sim/run.py frame --screen 0 --frames 1` (เปลี่ยนเลข 0..6) ค่า cursor/winner ใน stub FSM เป็น 0 ถ้าอยากลองค่าอื่นให้เขียน testbench ของตัวเองหรือแก้ stub ชั่วคราว**โดยไม่ commit**
 - ใส่ภาพที่ได้ใน `docs/design/screen_layout.md` พร้อมพิกัดของแต่ละองค์ประกอบ
 
