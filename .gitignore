@@ -1,0 +1,11 @@
+build/
+*.vvp
+*.vcd
+*.fst
+*.jou
+*.log
+*.bit
+.Xil/
+__pycache__/
+.DS_Store
+vivado/
