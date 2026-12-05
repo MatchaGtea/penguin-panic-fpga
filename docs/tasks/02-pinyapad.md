@@ -1,6 +1,8 @@
 # งานของ Pinyapad — แผนที่, ค่าคลาส, HUD และภาพเมนู
 
 > อ่านไฟล์นี้จบแล้วต้องเริ่มงานได้เลย ไม่ต้องรู้อะไรมาก่อน · branch ของคุณ: `pinyapad/maps-hud-menus`
+>
+> **ต้องทำงานบน branch `pinyapad/maps-hud-menus` เท่านั้น ห้ามแก้หรือ commit บน `main`** ส่งงานเข้า `main` ผ่าน Pull Request (ดูข้อ 4) · ก่อน commit ทุกครั้งเช็กด้วย `git branch --show-current`
 
 ## 1. ภาพรวมโปรเจกต์ (ทุกคนต้องเข้าใจทั้งระบบ กรรมการถามได้ทุกคน)
 
@@ -425,6 +427,8 @@ You may ONLY create or edit these files:
 - docs/design/screen_layout.md
 
 Rules:
+- Work only on branch pinyapad/maps-hud-menus. Run `git branch --show-current` before editing;
+  never commit or push to main.
 - Do not edit any other file. Do not change the port list of any module that
   arena_top.sv or arena_game.sv instantiates.
 - SystemVerilog subset that both Icarus Verilog -g2012 and Vivado accept.
