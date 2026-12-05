@@ -1,0 +1,83 @@
+# Penguin Panic (FPGA)
+
+A two-player ice-arena fighting game in SystemVerilog for the **Digilent Nexys A7-100T**, with VGA output
+and one USB keyboard. CPE222 Digital Electronics and Logic Design final project.
+
+Knock your rival off the ice. Each hit raises their percentage; the higher it is, the farther they fly.
+Three lives each, three maps, three penguin classes.
+
+> **Status:** the core runs in simulation. It has **not** been built with Vivado or tested on the board yet.
+> Menus, real maps, HUD, art and weapon crates are placeholders while the team works on them.
+
+## Controls
+
+| Action | Player 1 | Player 2 |
+|---|---|---|
+| Move / jump / drop | A D / W / S | Left Right / Up / Down |
+| Shoot (confirm) / dash | C / V | [ / ] |
+| Belly slide (on ground), Heavy slam (in air) | S + V | Down + ] |
+| Snowball (Agile) | S + C | Down + [ |
+| Gale flap and glide (High Jumper) | W again, hold | Up again, hold |
+| Pause | Esc or P | |
+
+SW0 up clears the match.
+
+## Simulate (macOS / Windows / Linux)
+
+Needs Python 3 and [Icarus Verilog](https://steveicarus.github.io/iverilog/) (tested with 13.0; older versions untested)
+(`brew install icarus-verilog`, or the Windows installer from https://bleyer.org/icarus/).
+
+```bash
+python3 sim/run.py all
+```
+
+```bash
+python3 sim/run.py frame --frames 30 --hold "D,["
+```
+
+The second command writes `build/frame.png`, the picture produced by the VGA pins.
+
+## Build and run on the board
+
+Needs Vivado with Artix-7 support (Windows or Linux), from the repository root:
+
+```bash
+vivado -mode batch -source scripts/build.tcl
+```
+
+Check `build/timing.rpt`, then program `build/arena_top.bit` with Hardware Manager.
+Connect a VGA monitor, plug a wired USB keyboard into **J5 (USB HOST)**, and keep SW0 down.
+
+## Layout
+
+| Folder | Content |
+|---|---|
+| `rtl/` | the design, one module per file; top is `arena_top.sv` |
+| `sim/` | testbenches and `run.py` |
+| `mem/` | ROM contents (font; art later) |
+| `constr/`, `scripts/` | pin constraints, Vivado build |
+| `art/source/` | pictures to be converted into ROMs |
+| `docs/` | [interfaces](docs/interfaces.md), [coding rules](docs/coding_rules.md), [work split](docs/tasks/) |
+| `legacy/` | the team's earlier one-player board prototype, not part of this build |
+
+## Team
+
+| Member | Responsibility |
+|---|---|
+| Pannatorn | lead; game logic, keyboard, integration |
+| Pinyapad | game design, maps, classes, HUD and menu graphics |
+| Chaiwat | menu flow, map/class selection, weapons and crates |
+| Akarawit | art conversion, arena drawing, camera |
+| Korn | verification and board testing |
+
+## References
+
+- Penguin Panic browser game (the team's own prototype; game values and art come from it):
+  https://github.com/MatchaGtea/penguin-panic
+- Gun Mayhem (inspiration for the knock-off-the-platform rules): https://www.y8.com/games/gun_mayhem
+- Digilent Nexys A7 Reference Manual (VGA timing, USB HID / PS/2):
+  https://digilent.com/reference/programmable-logic/nexys-a7/reference-manual
+- Digilent master constraints: https://github.com/Digilent/digilent-xdc
+
+The font in `tools/make_font.py` was drawn for this project. AI coding assistants were used while
+writing the code.

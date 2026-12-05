@@ -1,0 +1,182 @@
+{
+  "classes": [
+    "agile",
+    "heavy",
+    "high-jumper"
+  ],
+  "states": {
+    "idle": {
+      "frames": 4,
+      "duration_ms": 170,
+      "cell": [
+        32,
+        32
+      ]
+    },
+    "run": {
+      "frames": 6,
+      "duration_ms": 85,
+      "cell": [
+        32,
+        32
+      ]
+    },
+    "jump": {
+      "frames": 2,
+      "duration_ms": 140,
+      "cell": [
+        32,
+        32
+      ]
+    },
+    "double_jump": {
+      "frames": 4,
+      "duration_ms": 80,
+      "cell": [
+        32,
+        32
+      ]
+    },
+    "fall": {
+      "frames": 2,
+      "duration_ms": 150,
+      "cell": [
+        32,
+        32
+      ]
+    },
+    "dash": {
+      "frames": 3,
+      "duration_ms": 70,
+      "cell": [
+        32,
+        32
+      ]
+    },
+    "fire": {
+      "frames": 2,
+      "duration_ms": 90,
+      "cell": [
+        32,
+        32
+      ]
+    },
+    "hurt": {
+      "frames": 3,
+      "duration_ms": 95,
+      "cell": [
+        32,
+        32
+      ]
+    },
+    "win": {
+      "frames": 4,
+      "duration_ms": 130,
+      "cell": [
+        32,
+        32
+      ]
+    },
+    "slide": {
+      "frames": 3,
+      "duration_ms": 75,
+      "cell": [
+        32,
+        32
+      ]
+    }
+  },
+  "weapons": [
+    {
+      "id": 0,
+      "slug": "pulse",
+      "name": "PULSE",
+      "muzzle": [
+        17,
+        5
+      ],
+      "grip": [
+        6,
+        8
+      ]
+    },
+    {
+      "id": 1,
+      "slug": "rapid",
+      "name": "RAPID",
+      "muzzle": [
+        18,
+        5
+      ],
+      "grip": [
+        6,
+        8
+      ]
+    },
+    {
+      "id": 2,
+      "slug": "heavy-gun",
+      "name": "HEAVY GUN",
+      "muzzle": [
+        19,
+        4
+      ],
+      "grip": [
+        5,
+        8
+      ]
+    },
+    {
+      "id": 3,
+      "slug": "rail",
+      "name": "RAILGUN",
+      "muzzle": [
+        21,
+        5
+      ],
+      "grip": [
+        6,
+        8
+      ]
+    },
+    {
+      "id": 4,
+      "slug": "launcher",
+      "name": "LAUNCHER",
+      "muzzle": [
+        20,
+        5
+      ],
+      "grip": [
+        7,
+        8
+      ]
+    },
+    {
+      "id": 5,
+      "slug": "machine-gun",
+      "name": "MACHINE GUN",
+      "muzzle": [
+        21,
+        5
+      ],
+      "grip": [
+        6,
+        8
+      ]
+    },
+    {
+      "id": 6,
+      "slug": "shotgun",
+      "name": "SHOTGUN",
+      "muzzle": [
+        20,
+        4
+      ],
+      "grip": [
+        5,
+        7
+      ]
+    }
+  ]
+}
