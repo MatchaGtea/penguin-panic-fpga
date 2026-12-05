@@ -4,9 +4,11 @@
 - clock, reset, VGA timing, PS/2 keyboard 2 ผู้เล่น, font
 - เกม: เดิน กระโดด ลงแท่น ยิง knockback % ชีวิต snowball / slam / gale flap + glide / dash / belly slide / floe / wind
 - `arena_top`, XDC, build script, sim harness, stub ของเพื่อนทุกโมดูล
+- ภาพ: ตัวแปลง `tools/art_convert.py`, ฉากหลัง 3 แมพในเกมแล้ว, ROM สไปรต์/ปืน/กล่อง/รูป HUD/รูปเมนู (รับมาจากงานของ Akarawit)
 
 ไฟล์ของ lead: `penguin_pkg`, `arena_pixel_clock`, `reset_sync`, `vga_timing`, `keyboard_rx`, `key_decoder`, `font_rom`,
-`player_physics`, `projectile_system`, `combat_rules`, `floe_ctrl`, `arena_game`, `arena_top`, `constr/nexys_a7_100t.xdc`,
+`player_physics`, `projectile_system`, `combat_rules`, `floe_ctrl`, `arena_game`, `arena_top`, `arena_art`, `sprite_art`, `gun_art`,
+`prop_art`, `hud_art`, `menu_art`, `mem/`, `tools/`, `art/source/`, `constr/nexys_a7_100t.xdc`,
 `scripts/build.tcl`, `docs/design/reference/`, `sim/run.py`, `sim/frame_dump.sv`, `sim/tb_game.sv`, `sim/ps2_keyboard.svh`
 
 ## ต้องทำ
@@ -32,6 +34,7 @@ vivado -mode batch -source scripts/build.tcl
 - timing จริง (Vivado `timing.rpt`) · MMCM · คีย์บอร์ดตัวจริงผ่าน USB bridge · การกดพร้อมกัน 6 ปุ่ม · จอจริง
 
 ## ต้องตอบ Q&A ให้ได้ (อ่านโค้ดตัวเองให้เข้าใจก่อน)
+- ภาพเก็บใน block RAM อย่างไร palette คืออะไร (`arena_art.sv`, `art_convert.py`)
 - ทำไม state เกมเปลี่ยนเฉพาะ `tick` · fixed point คืออะไร · knockback % คำนวณอย่างไรโดยไม่หาร (`player_physics.sv`)
 - ทำไมการโดนตีมีผลเฟรมถัดไป (`combat_rules.sv`) · ตรวจกระสุนทะลุตัวอย่างไร (`projectile_system.sv`)
 - synchronizer และ metastability · parity ของ PS/2 · ทำไม VGA ต้องดีเลย์ sync ให้ตรง latency

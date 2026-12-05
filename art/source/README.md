@@ -9,4 +9,5 @@ Copied from the team's browser game, https://github.com/MatchaGtea/penguin-panic
 - `weapons/`, `vfx/` = held guns, crate, snowball, effects
 - `manifest.json` = frame counts and timing
 
-The board does not read these files. `tools/art_convert.py` turns them into `mem/*.mem`.
+The board does not read these files. `tools/art_convert.py` turns them into `mem/*.mem`
+(run it again after changing a picture, and commit both).

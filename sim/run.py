@@ -11,6 +11,7 @@
         --map 1            force the map (0 Shipwreck, 1 Stone Floe, 2 Ice Cavern)
         --screen 0         force the screen (0 Title ... 6 Result), for menu design
         --classes 0,2      force the two classes
+        --platforms        draw the collision surfaces over the picture
         --out build/x.png  output file
 
 If iverilog is not on PATH, set IVERILOG_DIR to the folder that contains it.
@@ -18,13 +19,13 @@ If iverilog is not on PATH, set IVERILOG_DIR to the folder that contains it.
 """
 import os
 import shutil
-import struct
 import subprocess
 import sys
-import zlib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "tools"))
+from png_io import write_png  # noqa: E402
 BUILD = ROOT / "build"
 MEM = ROOT / "mem"
 
@@ -50,10 +51,10 @@ def sources(extra):
     return [str(p) for p in rtl + debug + extra]
 
 
-def compile_design(top, extra, output):
+def compile_design(top, extra, output, defines=()):
     BUILD.mkdir(exist_ok=True)
     cmd = [tool("iverilog"), "-g2012", "-Wall", "-Wno-timescale", "-s", top,
-           "-o", str(output)] + sources(extra)
+           "-o", str(output)] + [f"-D{d}" for d in defines] + sources(extra)
     result = subprocess.run(cmd, capture_output=True, text=True, cwd=MEM)
     log = (result.stdout + result.stderr).splitlines()
     # "sorry: constant selects" is a harmless Icarus notice.
@@ -85,22 +86,15 @@ def run_testbench(name):
     return ok
 
 
-def write_png(path, width, height, rgb):
-    def chunk(kind, data):
-        body = kind + data
-        return struct.pack(">I", len(data)) + body + struct.pack(">I", zlib.crc32(body))
-    rows = b"".join(b"\x00" + rgb[y * width * 3:(y + 1) * width * 3] for y in range(height))
-    path.write_bytes(b"\x89PNG\r\n\x1a\n"
-                     + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0))
-                     + chunk(b"IDAT", zlib.compress(rows, 9))
-                     + chunk(b"IEND", b""))
-
-
 def frame(args):
     options = {"--frames": "30", "--hold": "", "--tap": "", "--map": None,
                "--screen": None, "--classes": None, "--out": "build/frame.png"}
+    defines = []
     while args:
         key = args.pop(0)
+        if key == "--platforms":
+            defines.append("SHOW_PLATFORMS")
+            continue
         if key not in options or not args:
             sys.exit(__doc__)
         options[key] = args.pop(0)
@@ -129,7 +123,7 @@ def frame(args):
         plus += [f"+CLASS1={int(one)}", f"+CLASS2={int(two)}"]
 
     output = BUILD / "tb_frame.vvp"
-    compile_design("frame_dump", [ROOT / "sim" / "frame_dump.sv"], output)
+    compile_design("frame_dump", [ROOT / "sim" / "frame_dump.sv"], output, defines)
     ok, _ = simulate(output, plus)
     if not ok or not raw.exists():
         sys.exit("frame simulation failed")

@@ -1,5 +1,9 @@
 // Draws the world: background, platforms, floe, crate, penguins, bullets.
-// OWNER: Akarawit.  >>> STUB: flat rectangles <<<  docs/tasks/03-akarawit.md
+// OWNER: Akarawit.  >>> STUB: penguins, crate, bullets are rectangles <<<
+// The background (arena_art) is finished.  See docs/tasks/03-akarawit.md.
+// Ready-made ROMs for you: sprite_art, gun_art, prop_art.
+// Compile with SHOW_PLATFORMS to draw the collision surfaces
+// (python3 sim/run.py frame --platforms).
 //
 // rgb must be the colour of pixel (h, v) exactly 2 clocks after h, v arrive.
 module arena_video (
@@ -67,17 +71,24 @@ module arena_video (
     logic [11:0] color;
     always_comb begin
         color = background;
-        if (py >= 12'sd588)                      // open sea
-            color = py < 12'sd592 ? 12'h9cd : 12'h235;
+        if (py >= 12'sd588) begin                // open sea over the picture
+            // (picture * 9 + sea 12'h124 * 7) / 16, per channel
+            color[11:8] = 4'(({4'd0, background[11:8]} * 8'd9 + 8'd7)  >> 4);
+            color[7:4]  = 4'(({4'd0, background[7:4]}  * 8'd9 + 8'd14) >> 4);
+            color[3:0]  = 4'(({4'd0, background[3:0]}  * 8'd9 + 8'd28) >> 4);
+            if (py < 12'sd592) color = 12'h9cd;
+        end
         if (has_wind && (px[2:0] == 3'd0) && px >= wind_x0 && px <= wind_x1 &&
             py >= wind_top && py <= wind_bottom)
             color = 12'h7cc;
+`ifdef SHOW_PLATFORMS
         for (int p = 0; p < MAX_PLATFORMS; p++)
             if (plat_valid[p] && px >= $signed(plat_x0[p*12 +: 12]) &&
                 px <= $signed(plat_x1[p*12 +: 12]) &&
                 py >= $signed(plat_y[p*12 +: 12]) &&
-                py < $signed(plat_y[p*12 +: 12]) + 12'sd8)
-                color = 12'hfff;
+                py < $signed(plat_y[p*12 +: 12]) + 12'sd3)
+                color = 12'hf0f;
+`endif
         if (has_floe && in_box(px, py, floe_x, floe_y, floe_w, 12'sd10))
             color = 12'h6ef;
         if (crate_visible && in_box(px, py, $signed({2'b0, crate_x}),
