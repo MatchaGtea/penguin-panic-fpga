@@ -13,6 +13,8 @@
 - โหวตเลือก 1 จาก 3 แผนที่ (Shipwreck, Stone Floe, Ice Cavern) แล้วเลือกเพนกวิน 1 จาก 3 คลาส
 - คลาส: **Agile** ปาก้อนหิมะ (Down+ยิง) · **Heavy** กระแทกจากอากาศ (Down+dash) · **High Jumper** กระโดดครั้งที่ 2 สะท้อนกระสุน และกดค้างเพื่อร่อน
 - ทุกคลาส belly slide ได้ (Down+dash บนพื้น) ใน Stone Floe ใช้ดันแพน้ำแข็งได้
+- **หน้าตาเป้าหมาย = เกมเว็บ** ดูภาพทุกหน้าจอใน `docs/design/reference/` (flow-01 ถึง flow-08) ถ้าข้อความกับภาพขัดกันเรื่องหน้าตา ให้ถาม lead
+- **พิกัด**: โลกของบอร์ด = พิกัดในเว็บ **x2** ตรงๆ ส่วนจอ VGA 640x480 = canvas 320x240 ของเว็บ x2
 - จอ VGA 640x480 ~60 Hz, คีย์บอร์ด USB ตัวเดียวเสียบช่อง J5, SW0 = ล้างแมตช์
 
 | ปุ่ม | P1 | P2 |
@@ -162,8 +164,10 @@ git merge origin/main
 
 **ไฟล์ที่ควรอ่าน**
 
+- `docs/design/reference/*.png` (**หน้าตาเป้าหมาย** เปิดดูก่อนเริ่ม)
 - `rtl/penguin_pkg.sv`
-- `rtl/font_rom.sv` (ฟอนต์ 8x8 เฉพาะตัวพิมพ์ใหญ่ ตัวเลข และสัญลักษณ์)
+- `rtl/font_rom.sv` (ฟอนต์ 8x8: ตัวพิมพ์ใหญ่ ตัวเลข สัญลักษณ์)
+- `rtl/hud_art.sv`, `rtl/menu_art.sv` (ROM รูปภาพที่ Akarawit ทำให้คุณเรียกใช้)
 - `rtl/player_physics.sv` (แท่นและค่าคลาสถูกใช้อย่างไร)
 - `rtl/arena_video.sv` (พิกัดโลก)
 - เกมเว็บ `game.js`: `CLASSES` (~บรรทัด 235), `STAGES` (~367), `kbPctColor` (~1047), `renderHud` (~5593), `renderMapVote` (~4816), `renderCharSelect` (~5020), `renderResult` (~5892)
@@ -191,7 +195,7 @@ module arena_maps (
     // weapon crate spawn points
     input  wire [2:0]   crate_slot,
     output logic [9:0]  crate_spawn_x,
-    output logic [9:0]  crate_floor_y     // crate top when resting
+    output logic [9:0]  crate_floor_y     // crate top when resting (32 x 30)
 );
 ```
 
@@ -239,8 +243,34 @@ module menu_video (
     input  wire [1:0]  map_id,
     input  wire [1:0]  class_p1, class_p2,
     input  wire [1:0]  winner,
+    input  wire [3:0]  p_lives,         // {P2, P1}, for the result screen
     output logic       menu_on,         // 1 = this pixel belongs to a menu
     output logic [11:0] rgb
+);
+```
+
+ROM รูปภาพ (เจ้าของ Akarawit, คุณสร้าง instance ใน hud_video / menu_video ได้เลย ตอนนี้เป็นสีทึบแทนรูป ผลลัพธ์ออกหลัง input 1 clock):
+
+```systemverilog
+module hud_art (
+    input  wire        clk,
+    input  wire        is_weapon,
+    input  wire [2:0]  index,
+    input  wire        is_p2,
+    input  wire [4:0]  x, y,            // inside the picture, top-left = 0,0
+    output logic       opaque,
+    output logic [11:0] color
+);
+```
+
+```systemverilog
+module menu_art (
+    input  wire        clk,
+    input  wire [1:0]  kind,
+    input  wire [1:0]  index,
+    input  wire [7:0]  x, y,
+    output logic       opaque,
+    output logic [11:0] color
 );
 ```
 
@@ -248,24 +278,20 @@ module menu_video (
 
 ### 7.1 arena_maps
 
-พิกัดเป็น "พิกเซลโลก" (จอแสดง 0..639 x 0..479 ตอนกล้องไม่ซูม) แกน y ชี้ลง
-**แปลงจากเกมเว็บ** (ใช้สูตรเดียวกับ Akarawit เพื่อให้ภาพกับแท่นตรงกัน):
+พิกัดโลก = **พิกัดเว็บ x2 ตรงๆ** ไม่มีการเลื่อนหรือย่ออย่างอื่น แกน y ชี้ลง
 
-```text
-world_x = (web_x - 330) * 9 / 5 + 320
-world_y = (web_y - 170) * 9 / 5 + 240
-```
+ตัวอย่าง: แท่นในเว็บ `{ x1: 166, x2: 291, y: 179, oneWay: false }` → `{1'b0, 12'd332, 12'd582, 12'd358}`
 
-ตัวอย่าง: แท่น `{ x1: 166, x2: 291, y: 179, oneWay: false }` → `{1'b0, 12'd25, 12'd250, 12'd256}` (คำนวณด้วยมือ/สคริปต์แล้วใส่ค่าคงที่ ห้ามหารในวงจร)
-ค่าติดลบใส่แบบ `-12'sd6`
+**Shipwreck ใส่ให้ครบแล้วใน stub** (ใช้เป็นตัวอย่าง) ภาพพื้นหลังของ Akarawit มีแท่นวาดอยู่แล้ว ถ้าตัวเลขตรง x2 เพนกวินจะยืนตรงกับภาพพอดี
+คุณเพิ่ม Stone Floe (`id: 'gaps'`) และ Ice Cavern (`id: 'layers'`) จาก `STAGES` ใน `game.js`
 
 - `platform_row(map, n)` คืน `{drop_through, x0, x1, surface_y}` · `oneWay: true` → `drop_through = 1` · ปัจจุบัน stub ไม่สนใจ `map` ให้เปลี่ยนเป็น `case ({map, n})`
-- สูงสุด 12 แท่นต่อแผนที่ (Shipwreck มี 10, Stone Floe 8, Ice Cavern 7)
-- `spawn_x/spawn_y` = มุม**ซ้ายบน**ของเพนกวิน 32x40 ({P2, P1}) → `x = จุดเกิด - 16`, `y = ผิวแท่น - 40` ต้องอยู่บนแท่นจริง (ใช้ทั้งตอนเริ่มและเกิดใหม่)
-- ขอบตกฉาก: เริ่มจาก `kill_left=-96`, `kill_right=704`, `kill_bottom=512` (เทียบกับมุมซ้ายบนของผู้เล่น)
-- **Stone Floe เท่านั้น**: `has_floe=1`, จาก `PUSH_FLOE_CFG` (~บรรทัด 835) แปลงแล้วได้ประมาณ `floe_start_x=297`, `floe_min_x=266`, `floe_max_x=327`, `floe_w=47`, `floe_y=371` (ต้องเท่ากับผิวเกาะหินล่าง ตรวจเองอีกครั้ง: ปลาย floe ต้องชิดขอบเกาะทั้งสองฝั่ง)
-- **Ice Cavern เท่านั้น**: `has_wind=1` โซนกลางฉาก จากเว็บ: x = 300..360, y = 94..258 (แปลงด้วยสูตรข้างบน) โซนตรวจจากจุด**กลางตัว**ผู้เล่น
-- จุดกล่องอาวุธ: `crate_slot` 0..5 → `crate_spawn_x` และ `crate_floor_y` = ผิวแท่น - 20 (ต่างกันตามแผนที่ด้วย)
+- สูงสุด 12 แท่นต่อแผนที่ (Shipwreck 10, Stone Floe 8, Ice Cavern 7)
+- `spawn_x/spawn_y` = มุม**ซ้ายบน**ของเพนกวิน 32x40 ({P2, P1}) → `x = 2*web_x - 16`, `y = 2*web_y - 40` · Stone Floe และ Ice Cavern: x = 444 / 844, y = 446
+- ขอบตกฉาก (เทียบกับมุมซ้ายบนของผู้เล่น): `kill_left=-336`, `kill_right=1624`, `kill_bottom=588` (ใส่ไว้แล้ว)
+- **Stone Floe เท่านั้น**: `has_floe=1`, `floe_start_x=634`, `floe_min_x=600`, `floe_max_x=668`, `floe_w=52`, `floe_y=486`
+- **Ice Cavern เท่านั้น**: `has_wind=1`, `wind_x0=600`, `wind_x1=720`, `wind_top=188`, `wind_bottom=516` (ตรวจจากจุดกลางตัวผู้เล่น)
+- จุดกล่องอาวุธ: `crate_slot` 0..5 → `crate_spawn_x` และ `crate_floor_y` = ผิวแท่น - 30 (กล่อง 32x30, ต่างกันตามแผนที่)
 
 ### 7.2 class_table
 
@@ -279,26 +305,49 @@ world_y = (web_y - 170) * 9 / 5 + 240
 
 หลังเปลี่ยนแผนที่ ต้องตรวจว่ากระโดด (สูง ≈ jump_vel² / (32 × gravity) พิกเซล) ขึ้นแท่นถัดไปได้
 
-### 7.3 hud_video
+### 7.3 hud_video — ทำตาม `docs/design/reference/flow-06*.png`
 
-- วาดในแถบบน 40 พิกเซล: P1 ซ้าย, P2 ขวา: จำนวนชีวิต (3 ช่อง), % ของตัวเอง, ชื่อปืน + กระสุน (`ammo` = 0 แปลว่าไม่จำกัด), สัญลักษณ์ dash พร้อมใช้
-- สี %: 0..39 ขาว `12'hfff`, 40..79 ทอง `12'hfd5`, 80..129 ส้ม `12'hf75`, 130+ แดง `12'hf34`
-- แปลง % (0..180) เป็นเลข 3 หลักโดย**ไม่ใช้หาร**: หลักร้อย = `p >= 100`, หลักสิบใช้การเปรียบเทียบ/ลบเป็นขั้น
-- ซ่อน HUD (`hud_on=0`) ใน TITLE, MAP_VOTE, CHAR_SELECT
+ออกแบบบนตาราง **320x240** เหมือนเว็บ: `x = h[9:1]`, `y = v[8:1]` (1 จุด = 2x2 พิกเซล VGA) ตัวเลขข้างล่างมาจาก `renderHud` และ `renderWeaponDashHud` ใน `game.js`
 
-### 7.4 menu_video
+| องค์ประกอบ | P1 (ซ้าย) x,y | ขนาด | P2 (ขวา) |
+|---|---|---|---|
+| กรอบรูปหน้า | 4,4 | 32x32 ขอบสีทีม | x=284 |
+| รูปหน้า (`hud_art` is_weapon=0, index=คลาส) | 6,6 | 28x28 | x=286 กลับซ้ายขวา |
+| ป้าย "P1"/"P2" พื้นสีทีม | 39,5 | 16x10 | x=265 |
+| ชื่อคลาส | 59,7 | | ชิดขวาจบที่ x=261 |
+| หลอดชีวิต 3 ช่อง | 40,18 | ช่องละ 17x7 เว้น 2 | x=225..279 (หมดจากฝั่งซ้ายก่อน) |
+| "KB 46%" / "46% KB" | 40,28 | | ชิดขวาจบที่ x=280 |
+| กล่องปืน | 4,207 | 58x29 | x=258 |
+| รูปปืน (`hud_art` is_weapon=1, index=weapon_id) | กล่อง+18, +3 | 22x12 | กลับซ้ายขวา |
+| จำนวนกระสุน (`#` = ∞) | กล่อง+4, +19 | | ชิดขวา |
+| หลอดกระสุน | กล่อง+22, +20 | 32x5 | กล่อง+4 เติมจากขวา |
+| "DASH" | กลางกล่อง dash, 205 | | |
+| กล่อง dash (สว่างเมื่อ `p_dash_ready`) มีลูกศร `>` / `<` | 66,213 | 22x23 | x=232 |
 
-| screen | วาดอะไร | พื้นหลัง |
+- สี (RGB444): P1 `12'h5ef`, P2 `12'hf75`, พื้นกล่อง `12'h012`, ชีวิต `12'h4d6`
+- สี %: 0..39 `12'heff`, 40..79 `12'hfd5`, 80..129 `12'hf75`, 130+ `12'hf34`
+- แปลง % (0..180) เป็นเลขโดย**ไม่ใช้หาร**: หลักร้อย = `p >= 100`, หลักสิบใช้การเปรียบเทียบ/ลบเป็นขั้น
+- หลอดกระสุน: instance `weapon_table` เพื่ออ่าน `capacity` แล้วเทียบแบบคูณ `col*capacity < ammo*32` (ไม่หาร)
+- ฟอนต์ของเราตัวละ 8 จุด (เว็บ 6) ข้อความจะกว้างกว่าเล็กน้อย ปรับ x ได้ · สัญลักษณ์พิเศษ `#` ∞, `*` ลูกศรลง, `^` ลูกศรขึ้น
+- ซ่อน HUD (`hud_on=0`) ใน TITLE, MAP_VOTE, CHAR_SELECT, RESULT
+
+### 7.4 menu_video — ทำตาม `docs/design/reference/`
+
+พิกัดตาราง 320x240 เช่นกัน (ภาพอ้างอิง 640x480 → หาร 2)
+
+| screen | ภาพอ้างอิง | องค์ประกอบ |
 |---|---|---|
-| TITLE | ชื่อ PENGUIN PANIC, "PRESS C OR [" (กะพริบด้วย `tick`) | ทึบทั้งจอ (`menu_on=1` ทุกพิกเซล) |
-| MAP_VOTE | 3 ช่องแผนที่ + กรอบ `cursor_p1/p2` สองสี + READY | ทึบ |
-| CHAR_SELECT | 3 คลาส + ชื่อสกิล + กรอบ cursor + READY | ทึบ |
-| COUNTDOWN | 3, 2, 1, GO ตัวใหญ่กลางจอ | โปร่ง (เห็นสนาม) |
-| BATTLE | ไม่วาด | |
-| PAUSE | PAUSE (มีแล้วใน stub) | โปร่ง |
-| RESULT | ผู้ชนะ (`winner`: 1=P1, 2=P2, 3=DRAW) + REMATCH / CHOOSE AGAIN / TITLE ตาม `result_cursor` | โปร่ง |
+| TITLE | flow-01 | พื้น `menu_art` kind 3 + โลโก้ kind 2 (188x132 ที่ 66,4) + ปุ่มฟ้า "PRESS C OR [" ที่ 96,138 ขนาด 128x17 กะพริบ · บอร์ดมีแค่ 2 ผู้เล่น ไม่ต้องมีเมนู 1P/Settings |
+| MAP_VOTE | flow-03 | หัวข้อ "MAP VOTE" ใหญ่ · การ์ด 92x138 สามใบที่ x=12,114,216 y=42 · "STAGE n", ชื่อ SHIPWRECK / STONE FLOE / ICE CAVERN · thumbnail kind 0 (80x60) ที่การ์ด+6,y=72 · ป้าย ICE DECK / PUSH FLOE / ICE FALLS · ตัวชี้ P1 ฟ้า, P2 ส้ม, READY |
+| CHAR_SELECT | flow-04 | รูปใหญ่ kind 1 (64x64) ซ้าย=P1 ขวา=P2 · ช่องเลือก 28x28 สามช่อง (ใช้ `hud_art` รูปหน้า) กลางจอ y=123 · หลอด SPD/JMP/WT 5 ช่อง: Agile 5,3,2 · Heavy 2,2,5 · High Jumper 3,5,2 · สกิล: "*+C SNOWBALL", "AIR *+V SLAM", "X2 GALE FLAP", ทุกคลาส "*+V SLIDE" · thumbnail แผนที่ที่ได้ · "CHARACTER SELECT" ล่างจอ · ไม่ต้องมีช่อง "?" |
+| COUNTDOWN | flow-05 | เลข 3,2,1 ใหญ่ (x8) กลางจอ y=72, "GO!" เมื่อ 0 · "GET READY!" ที่ y=140 · โปร่ง |
+| BATTLE | | ไม่วาด |
+| PAUSE | flow-07 | กล่องกลางจอ "PAUSED" + ปุ่ม "RESUME" (บอร์ดมีแค่ resume ด้วย Esc/P) ทำพื้นมืดแบบตารางหมากรุกได้: `menu_on = (h[0]^v[0])` สีดำ นอกกล่อง |
+| RESULT | flow-08 | "MATCH RESULT" ซ้ายบน, ชื่อแผนที่ขวาบน · กรอบ "P1 WINS!" / "P2 WINS!" / "DRAW" (`winner` 1/2/3) · ชีวิตที่เหลือจาก `p_lives` · "AGILE VS HEAVY" · ปุ่ม REMATCH / CHOOSE AGAIN / TITLE เรียงแนวนอนที่ y≈176 ตาม `result_cursor` (โพเดียมไม่บังคับ) |
 
-**จังหวะ 2 clock (สำคัญที่สุด)**: ดูตัวอย่างใน stub `menu_video.sv`: clock 1 เลือกตัวอักษรจาก `h,v` แล้ว `font_rom` อ่าน, clock 2 เลือกบิตแล้ว register สีออก ใช้ `font_rom` ตัวเดียวแล้วเลือกตัวอักษรตามบริเวณจอ
+ลำดับความสำคัญ: 1) ข้อความ+กรอบ+cursor ครบทุกหน้า 2) ใส่รูปจาก `menu_art` 3) ตกแต่ง
+
+**จังหวะ 2 clock (สำคัญที่สุด)**: ดูตัวอย่างใน stub `menu_video.sv`: clock 1 เลือกตัวอักษรจาก `h,v` แล้ว `font_rom` / ROM รูปอ่าน, clock 2 เลือกบิตหรือสีแล้ว register ออก ใช้ ROM อย่างละตัวแล้วเลือก address ตามบริเวณจอ
 ข้อความคงที่เขียนแบบ `localparam [8*13-1:0] TITLE_TEXT = "PENGUIN PANIC";` ตัวที่ i = `TITLE_TEXT[8*(12-i) +: 8]`
 ขยายตัวอักษรด้วยการตัดบิตล่างของพิกัด (x2, x4, x8 เท่านั้น)
 ## 8. กฎการเขียนโค้ด (ฉบับเต็ม: `docs/coding_rules.md`)

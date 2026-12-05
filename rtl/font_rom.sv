@@ -1,5 +1,7 @@
 // 8x8 text font, ASCII 32 (space) .. 95 (underscore). UPPERCASE ONLY.
 // Owner: lead. Use one instance per video module that draws text.
+// Special glyphs: "#" = infinity, "*" = down arrow, "^" = up arrow.
+// A glyph occupies bits[6:2] (5 wide), rows 0..6.
 // Synchronous ROM: `bits` is valid ONE clock after ascii/row.
 module font_rom (
     input  wire        clk,

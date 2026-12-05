@@ -148,7 +148,7 @@ module arena_top (
         .clk(pixel_clock), .tick(tick), .h(h), .v(v), .screen(screen),
         .countdown(countdown), .cursor_p1(cursor_p1), .cursor_p2(cursor_p2),
         .ready(ready), .result_cursor(result_cursor), .map_id(map_id),
-        .class_p1(class_p1), .class_p2(class_p2), .winner(winner),
+        .class_p1(class_p1), .class_p2(class_p2), .winner(winner), .p_lives(p_lives),
         .menu_on(menu_on), .rgb(menu_rgb)
     );
 

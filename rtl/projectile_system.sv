@@ -140,7 +140,7 @@ module projectile_system (
             logic signed [11:0] ox, oy;
             remaining = snowball[i] ? 3'd1 : fire[i] ? new_pellets[i] : 3'd0;
             ox = $signed(p_x[i*12 +: 12]) + (face_next[i] ? 12'sd32 : 12'sd0);
-            oy = $signed(p_y[i*12 +: 12]) + 12'sd19;
+            oy = $signed(p_y[i*12 +: 12]) + 12'sd14;
             for (int k = 0; k < SLOTS_PER_PLAYER; k++) begin : slot
                 int s;
                 s = i * SLOTS_PER_PLAYER + k;

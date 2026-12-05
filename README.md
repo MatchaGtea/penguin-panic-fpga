@@ -57,6 +57,7 @@ Connect a VGA monitor, plug a wired USB keyboard into **J5 (USB HOST)**, and kee
 | `mem/` | ROM contents (font; art later) |
 | `constr/`, `scripts/` | pin constraints, Vivado build |
 | `art/source/` | pictures to be converted into ROMs |
+| `docs/design/reference/` | screenshots of the browser game: the look the board version aims for |
 | `docs/` | [interfaces](docs/interfaces.md), [coding rules](docs/coding_rules.md), [work split](docs/tasks/) |
 | `legacy/` | the team's earlier one-player board prototype, not part of this build |
 
