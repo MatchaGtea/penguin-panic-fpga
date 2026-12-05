@@ -1,0 +1,105 @@
+// Draws the world: background, platforms, floe, crate, penguins, bullets.
+// OWNER: Akarawit.  >>> STUB: flat rectangles <<<  docs/tasks/03-akarawit.md
+//
+// rgb must be the colour of pixel (h, v) exactly 2 clocks after h, v arrive.
+module arena_video (
+    input  wire         clk,
+    input  wire         tick,
+    input  wire [9:0]   h, v,
+    input  wire [1:0]   map_id,
+    input  wire [1:0]   class_p1, class_p2,
+    // camera
+    input  wire signed [11:0] camera_x, camera_y,
+    input  wire [8:0]   camera_span,    // 256 = 1:1, smaller = zoomed in
+    // map geometry
+    input  wire [11:0]  plat_valid,
+    input  wire [143:0] plat_x0, plat_x1, plat_y,
+    input  wire         has_floe,
+    input  wire signed [11:0] floe_x, floe_y, floe_w,
+    input  wire         has_wind,
+    input  wire signed [11:0] wind_x0, wind_x1, wind_top, wind_bottom,
+    // penguins, {P2, P1}
+    input  wire [23:0]  p_x, p_y,
+    input  wire [1:0]   p_face, p_visible, p_hurt, p_chilled, p_shockwave, p_flap,
+    input  wire [5:0]   p_anim,         // penguin_pkg::ANIM_*
+    // projectiles
+    input  wire [95:0]  shot_x, shot_y,
+    input  wire [7:0]   shot_visible, shot_flash, shot_right,
+    input  wire [23:0]  shot_kind,
+    // weapons and crate
+    input  wire [5:0]   weapon_id,
+    input  wire         crate_visible, crate_falling,
+    input  wire [9:0]   crate_x, crate_y,
+    input  wire [2:0]   crate_type,
+    output logic [11:0] rgb
+);
+    import penguin_pkg::*;
+
+    // ---- clock 1: screen pixel -> world pixel, read background --------
+    wire signed [11:0] offset_x = $signed({2'b00, h}) - 12'sd320;
+    wire signed [11:0] offset_y = $signed({2'b00, v}) - 12'sd240;
+    wire signed [21:0] scaled_x = offset_x * $signed({1'b0, camera_span});
+    wire signed [21:0] scaled_y = offset_y * $signed({1'b0, camera_span});
+    wire signed [11:0] world_x = camera_x + 12'(scaled_x >>> 8);
+    wire signed [11:0] world_y = camera_y + 12'(scaled_y >>> 8);
+    wire [8:0] scene_x = world_x < 0 ? 9'd0 : world_x >= 640 ? 9'd319 : world_x[9:1];
+    wire [7:0] scene_y = world_y < 0 ? 8'd0 : world_y >= 480 ? 8'd239 : world_y[8:1];
+
+    logic signed [11:0] px, py;
+    always_ff @(posedge clk) begin
+        px <= world_x;
+        py <= world_y;
+    end
+
+    wire [11:0] background;
+    arena_art art (.clk(clk), .map_id(map_id), .scene_x(scene_x), .scene_y(scene_y),
+                   .color(background));
+
+    function automatic logic in_box(
+        input signed [11:0] ax, ay, x0, y0, w, height
+    );
+        in_box = ax >= x0 && ax < x0 + w && ay >= y0 && ay < y0 + height;
+    endfunction
+
+    // ---- clock 2: layer everything, back to front ----------------------
+    logic [11:0] color;
+    always_comb begin
+        color = background;
+        if (has_wind && (px[2:0] == 3'd0) && px >= wind_x0 && px <= wind_x1 &&
+            py >= wind_top && py <= wind_bottom)
+            color = 12'h7cc;
+        for (int p = 0; p < MAX_PLATFORMS; p++)
+            if (plat_valid[p] && px >= $signed(plat_x0[p*12 +: 12]) &&
+                px <= $signed(plat_x1[p*12 +: 12]) &&
+                py >= $signed(plat_y[p*12 +: 12]) &&
+                py < $signed(plat_y[p*12 +: 12]) + 12'sd8)
+                color = 12'hfff;
+        if (has_floe && in_box(px, py, floe_x, floe_y, floe_w, 12'sd10))
+            color = 12'h6ef;
+        if (crate_visible && in_box(px, py, $signed({2'b0, crate_x}),
+                                    $signed({2'b0, crate_y}), 12'sd20, 12'sd20))
+            color = 12'hfd4;
+        for (int i = 0; i < 2; i++) begin : penguin
+            logic signed [11:0] x, y, top, height;
+            x = $signed(p_x[i*12 +: 12]);
+            y = $signed(p_y[i*12 +: 12]);
+            top = p_anim[i*3 +: 3] == ANIM_SLIDE ? y + 12'sd20 : y;
+            height = p_anim[i*3 +: 3] == ANIM_SLIDE ? 12'sd20 : 12'sd40;
+            if (p_visible[i] && in_box(px, py, x, top, 12'sd32, height))
+                color = p_hurt[i] ? 12'hffd : p_chilled[i] ? 12'haef :
+                        i == 0 ? 12'h2de : 12'hf75;
+            if (p_visible[i] && in_box(px, py, p_face[i] ? x + 12'sd22 : x + 12'sd4,
+                                       top + 12'sd6, 12'sd6, 12'sd6))
+                color = 12'h013;
+            if (p_visible[i] && p_shockwave[i] &&
+                in_box(px, py, x - 12'sd50, y + 12'sd36, 12'sd132, 12'sd4))
+                color = 12'hfe6;
+        end
+        for (int s = 0; s < MAX_SHOTS; s++)
+            if (shot_visible[s] && in_box(px, py, $signed(shot_x[s*12 +: 12]) - 12'sd3,
+                    $signed(shot_y[s*12 +: 12]) - 12'sd2, 12'sd8, 12'sd4))
+                color = shot_kind[s*3 +: 3] == W_SNOWBALL ? 12'hfff : 12'hff6;
+    end
+
+    always_ff @(posedge clk) rgb <= color;
+endmodule
