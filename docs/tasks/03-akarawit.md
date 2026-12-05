@@ -13,6 +13,8 @@
 - โหวตเลือก 1 จาก 3 แผนที่ (Shipwreck, Stone Floe, Ice Cavern) แล้วเลือกเพนกวิน 1 จาก 3 คลาส
 - คลาส: **Agile** ปาก้อนหิมะ (Down+ยิง) · **Heavy** กระแทกจากอากาศ (Down+dash) · **High Jumper** กระโดดครั้งที่ 2 สะท้อนกระสุน และกดค้างเพื่อร่อน
 - ทุกคลาส belly slide ได้ (Down+dash บนพื้น) ใน Stone Floe ใช้ดันแพน้ำแข็งได้
+- **หน้าตาเป้าหมาย = เกมเว็บ** ดูภาพทุกหน้าจอใน `docs/design/reference/` (flow-01 ถึง flow-08) ถ้าข้อความกับภาพขัดกันเรื่องหน้าตา ให้ถาม lead
+- **พิกัด**: โลกของบอร์ด = พิกัดในเว็บ **x2** ตรงๆ ส่วนจอ VGA 640x480 = canvas 320x240 ของเว็บ x2
 - จอ VGA 640x480 ~60 Hz, คีย์บอร์ด USB ตัวเดียวเสียบช่อง J5, SW0 = ล้างแมตช์
 
 | ปุ่ม | P1 | P2 |
@@ -73,7 +75,7 @@ stateDiagram-v2
 ## 2. หน้าที่ของคุณ
 
 คุณทำให้เกมมีหน้าตา: แปลงภาพจากเกมเว็บเป็น ROM แล้ววาดฉาก, แพน้ำแข็ง, กล่อง, เพนกวิน, กระสุน ตอนนี้ `arena_video` วาดเป็นสี่เหลี่ยมสีเรียบ (ใช้ได้จริง ค่อยๆ แทนทีละอย่าง) `arena_camera` ทำงานแล้วจากดีไซน์เดิม
-ลำดับความสำคัญ: 1) พื้นหลัง 3 แผนที่ 2) สไปรต์เพนกวิน idle/run/jump 3) ท่าอื่นและเอฟเฟกต์ 4) กล้อง
+ลำดับความสำคัญ: 1) พื้นหลัง 3 แผนที่ 2) สไปรต์เพนกวิน + ปืนในมือ 3) `hud_art` (Pinyapad รออยู่) 4) กล่อง กระสุน floe 5) `menu_art` 6) เอฟเฟกต์ · กล้องทำให้เหมือนเว็บแล้ว
 
 ## 3. ติดตั้งเครื่องมือ (ครั้งเดียว) — ใช้ Mac หรือ Windows ก็ได้ ไม่ต้องมี Vivado และไม่ต้องมีบอร์ด
 
@@ -159,10 +161,13 @@ git merge origin/main
 - `rtl/arena_art.sv`
 - `rtl/arena_video.sv`
 - `rtl/arena_camera.sv`
+- `rtl/hud_art.sv`
+- `rtl/menu_art.sv`
 - `sim/tb_arena_video.sv`
 
 **ไฟล์ที่ควรอ่าน**
 
+- `docs/design/reference/*.png` (**หน้าตาเป้าหมาย**)
 - `art/source/README.md` และ `art/source/manifest.json`
 - `legacy/knockback-arena/rtl/arena_art.sv` + `arctic_scene.mem` (ตัวอย่าง block ROM + palette ที่ใช้ได้)
 - `legacy/knockback-arena/rtl/arena_video.sv` (ตัวอย่างวาดหลายชั้น)
@@ -212,9 +217,9 @@ module arena_camera (
     input  wire        clk,
     input  wire        reset,           // reset or new match
     input  wire        tick,            // one clock per advancing frame
-    input  wire [23:0] p_x, p_y,        // {P2, P1}
+    input  wire [23:0] p_x, p_y,        // {P2, P1} penguin top-left
     output logic signed [11:0] camera_x, camera_y,   // world point at centre
-    output logic [8:0] camera_span      // 256 = 1:1, smaller = zoomed in
+    output logic [8:0] camera_span      // 256 = 1:1, bigger = zoomed out
 );
 ```
 
@@ -224,57 +229,119 @@ module arena_camera (
 module arena_art (
     input  wire        clk,
     input  wire [1:0]  map_id,
-    input  wire [8:0]  scene_x,         // 0..319 (world x / 2)
-    input  wire [7:0]  scene_y,         // 0..239 (world y / 2)
+    input  wire [8:0]  scene_x,         // 0..329 (world x / 4)
+    input  wire [7:0]  scene_y,         // 0..174 (world y / 4)
     output logic [11:0] color           // valid ONE clock after the address
+);
+```
+
+`hud_art` และ `menu_art` **Pinyapad เป็นคนเรียกใช้ ห้ามเปลี่ยน port** คุณเปลี่ยนไส้ในจากสีทึบเป็น ROM:
+
+```systemverilog
+module hud_art (
+    input  wire        clk,
+    input  wire        is_weapon,
+    input  wire [2:0]  index,
+    input  wire        is_p2,
+    input  wire [4:0]  x, y,            // inside the picture, top-left = 0,0
+    output logic       opaque,
+    output logic [11:0] color
+);
+```
+
+```systemverilog
+module menu_art (
+    input  wire        clk,
+    input  wire [1:0]  kind,
+    input  wire [1:0]  index,
+    input  wire [7:0]  x, y,
+    output logic       opaque,
+    output logic [11:0] color
 );
 ```
 
 ## 7. Spec
 
-### 7.1 tools/art_convert.py
+### 7.1 ระบบพิกัด (สำคัญที่สุด ทำให้เหมือนเว็บได้พอดี)
+
+- พิกัดโลกบอร์ด = พิกัดเว็บ x2 → **1 พิกเซลของภาพต้นฉบับ = 2 หน่วยโลก**
+- stub `arena_video` แปลงจอ→โลกให้แล้ว (`world_x/world_y`) และกล้อง (`arena_camera`) ซูมแบบเดียวกับเว็บ (`camera_span` = 256/zoom, 251..474)
+
+### 7.2 tools/art_convert.py
 
 - ใช้ Pillow ได้: `python3 -m pip install pillow` (commit ไฟล์ `.mem` ที่ได้ด้วย คนอื่นจะได้ไม่ต้องลง)
-- ผลลัพธ์เป็นไฟล์ hex สำหรับ `$readmemh` + palette (เช่น 64 สี 6 บิตต่อพิกเซล → RGB 4:4:4)
-- **พื้นหลัง** 660x350 → ROM 320x240 (1 พิกเซล ROM = 2x2 พิกเซลโลก) ต้องใช้สูตรเดียวกับแท่นของ Pinyapad ไม่งั้นเพนกวินจะลอย:
+- ผลลัพธ์เป็นไฟล์ hex สำหรับ `$readmemh` (พื้นหลังใช้ palette เช่น 64 สี → RGB 4:4:4)
+
+**พื้นหลัง** `stages/basic.png` (map 0), `gaps.png` (1), `layers.png` (2) ขนาด 660x350
+- ภาพครอบโลก (0,0)-(1319,699) ย่อครึ่งเป็น 330x175 → address จาก `world >> 2` (stub ส่ง `scene_x, scene_y` ให้แบบนี้แล้ว)
+- นอกภาพใช้สีพื้นของแผนที่: `#7b99b6`, `#66819c`, `#0e2038`
+- ทะเล: world y >= 588 ผสมสีน้ำเงินเข้มทับภาพ (เว็บใช้ rgba(14,34,58,0.42) ประมาณ `(bg*9 + sea*7) >> 4`) และขีดเส้นสว่างที่ขอบน้ำ
+- ถ้าภาพดูแตกเกินไปและ BRAM เหลือ ลองเก็บ 660x350 แบบ 4 บิต (924 Kb ต่อแผนที่)
+
+**สไปรต์** `sprites/<class>-<p1|p2>-<state>.png` เฟรม 32x32 เรียงซ้าย→ขวา วาดเทียบจุดเท้า `cx = p_x+16`, `feet = p_y+40`:
 
 ```text
-สำหรับ ROM พิกเซล (sx, sy):  world = (2*sx, 2*sy)
-web_x = (world_x - 320) * 5 / 9 + 330
-web_y = (world_y - 240) * 5 / 9 + 170
-นอกภาพ (< 0 หรือ >= 660/350) เติมสีขอบภาพ
+k = (world_x - cx) >>> 1        m = (world_y - feet) >>> 1     (หน่วยพิกเซลภาพ, ปัดลง)
+หันขวา:  u = k + 15      หันซ้าย: u = 14 - k
+v = m + 29               วาดเมื่อ 0 <= u,v <= 31 และพิกเซลไม่โปร่งใส
 ```
 
-(คำนวณใน Python ได้ ห้ามหารในวงจร)
-- แผนที่: 0 = `stages/basic.png`, 1 = `stages/gaps.png`, 2 = `stages/layers.png`
-- **สไปรต์** `sprites/<class>-<p1|p2>-<state>.png` เฟรมละ 32x32 เรียงซ้าย→ขวา จำนวนเฟรมดู `manifest.json` วาดขยาย 2 เท่า (64x64) โดยจัด**กึ่งกลางล่างของตัวเพนกวิน** ให้ตรง `(p_x+16, p_y+40)` สคริปต์ควรพิมพ์ขอบเขตพิกเซลที่ไม่โปร่งใสเพื่อหา offset · เก็บ 1 บิต/สีพิเศษสำหรับโปร่งใส · หันซ้าย = กลับคอลัมน์ (`p_face`)
+| `p_anim` | ไฟล์ state | เฟรม | เปลี่ยนเฟรมทุก (tick) |
+|---|---|---|---|
+| 0 idle | idle | 4 | 10 |
+| 1 run | run | 6 | 5 |
+| 2 jump | jump | 2 | 8 |
+| 3 fall, 6 slam | fall | 2 | 9 |
+| 4 slide | slide | 3 | 4 |
+| 5 dash | dash | 3 | 4 |
+| 7 glide | double_jump | 4 | 5 |
+| `p_hurt=1` (ทับท่าอื่น) | hurt | 3 | 6 |
 
-### 7.2 งบ Block RAM (ความเสี่ยงใน proposal)
+**ปืนในมือ** `weapons/*.png` ขนาด 44x12 = 2 เฟรม 22x12 (ซ้าย=ปกติ ขวา=ถีบ ใช้เมื่อ `shot_flash` ของผู้เล่นนั้น: ช่อง 0..3 = P1)
+วาดทับตัวเพนกวิน เลือกตาม `weapon_id`:
 
-ชิปมีประมาณ 4,860 Kb ใช้ไม่เกิน ~3,900 Kb
-- พื้นหลัง 320×240×6 บิต = 461 Kb ต่อแผนที่ → 3 แผนที่ 1,383 Kb
-- สไปรต์ 32×32×4 บิต = 4 Kb ต่อเฟรม → 150 เฟรม 600 Kb
-บันทึกตัวเลขจริงไว้ใน report
+```text
+หันขวา:  u = k - handX + gripX        หันซ้าย: u = -k - 1 - handX + gripX
+v = m + 10 + gripY
+handX: Agile 4, Heavy 5, High Jumper 4
+grip (x,y): pulse 6,8  rapid 6,8  heavy 5,8  rail 6,8  launcher 7,8  machine 6,8  shotgun 5,7
+```
 
-### 7.3 arena_video
+**กล่องอาวุธ** `vfx/crate_idle.png` 16x15 → บนโลก 32x30 ที่ `(crate_x, crate_y)` · ตอน `crate_falling` ใช้ `vfx/crate_parachute.png` (4 เฟรม 28x36) → บนโลก 56x72 ที่ `(crate_x-12, crate_y-40)`
 
-- ชั้นจากล่างขึ้นบน: พื้นหลัง → floe → กล่อง → เพนกวิน → กระสุน/เอฟเฟกต์ (ภาพพื้นหลังมีแท่นวาดไว้แล้ว เมื่อใส่ภาพจริงให้เลิกวาดแถบขาว แต่ floe ต้องวาดเพราะขยับได้)
-- `p_visible=0` ไม่วาด (กะพริบตอนอมตะ) · `p_hurt` ทำให้สว่าง · `p_chilled` อมฟ้า · `p_anim`: 0 idle, 1 run, 2 jump, 3 fall, 4 slide, 5 dash, 6 slam, 7 glide · `p_shockwave`, `p_flap` = เอฟเฟกต์
+**HUD / เมนู**: ขนาดและความหมายของแต่ละ input อยู่ในคอมเมนต์หัวไฟล์ `hud_art.sv`, `menu_art.sv`
+
+### 7.3 งบ Block RAM (ความเสี่ยงใน proposal)
+
+ชิปมีประมาณ 4,860 Kb ใช้ไม่เกิน ~3,900 Kb ค่าประมาณ:
+
+| ของ | Kb |
+|---|---|
+| พื้นหลัง 330x175x6 บิต x3 | 1,040 |
+| สไปรต์ 27 เฟรม x 6 ชุด x 32x32x4 บิต | 663 |
+| hud_art (รูปหน้า + ปืน) | 90 |
+| menu_art (thumbnail, รูปใหญ่, โลโก้, พื้น title) | 420 |
+
+บันทึกตัวเลขจริงจาก utilization report ไว้ใน report
+
+### 7.4 arena_video
+
+- ชั้นจากล่างขึ้นบน: พื้นหลัง → ทะเล → floe → กล่อง → เพนกวิน → ปืน → กระสุน/เอฟเฟกต์ (ภาพพื้นหลังมีแท่นวาดไว้แล้ว เมื่อใส่ภาพจริงให้**เลิกวาดแถบแท่นสีขาว** แต่ floe ต้องวาดเพราะขยับได้: 52x30 หน่วยโลก)
+- `p_visible=0` ไม่วาด (กะพริบตอนอมตะ) · `p_chilled` อมฟ้า · `p_shockwave`, `p_flap` = เอฟเฟกต์ (`vfx/shockwave.png`, `gale_gust.png`)
 - เลือกเฟรมแอนิเมชันด้วยตัวนับที่เพิ่มทุก `tick`
-- `shot_kind`: 0 Pulse, 1 Rapid, 2 Heavy, 3 Rail, 4 Launcher, 5 Machine, 6 Shotgun, 7 Snowball — ให้สี/ขนาดต่างกัน ตำแหน่ง `shot_x/y` คือกลางกระสุน
-- กล่อง 20x20 มุมซ้ายบน `(crate_x, crate_y)` มีร่มตอน `crate_falling`
-- **latency 2 clock พอดี**: clock 1 = แปลงพิกัดจอ→โลก + ออก address ให้ ROM (ROM แบบ synchronous), clock 2 = เลือกสีจาก palette ซ้อนชั้น แล้ว register
+- `shot_kind`: 0 Pulse, 1 Rapid, 2 Heavy, 3 Rail, 4 Launcher, 5 Machine, 6 Shotgun, 7 Snowball (`vfx/snowball.png`) · `shot_x/y` คือกลางกระสุน ขนาดเว็บ x2: Pulse 14x6 `#77ffff`, Rapid 14x4 `#ffdd55`, Heavy 20x8 `#ff9933`, Rail 24x8 `#55eeff`, Launcher 20x8 `#ff6633`, Machine 16x4 `#ffcc44`, Shotgun 10x6 `#ff7744`
+- **latency 2 clock พอดี**: clock 1 = แปลงพิกัดจอ→โลก + คำนวณ u,v + ออก address ให้ ROM (ROM แบบ synchronous), clock 2 = เลือกสีจาก palette ซ้อนชั้น แล้ว register
 - ROM แบบที่ Vivado จะใช้ block RAM:
 
 ```systemverilog
-(* rom_style = "block" *) logic [5:0] image [0:76799];
+(* rom_style = "block" *) logic [5:0] image [0:57749];     // 330 x 175
 initial $readmemh("scene0.mem", image);      // ชื่อไฟล์เฉยๆ ไฟล์อยู่ใน mem/
 always_ff @(posedge clk) index <= image[address];
 ```
 
-### 7.4 arena_camera
+### 7.5 arena_camera
 
-ทำงานแล้ว ถ้าอยากปรับ: ช่วงซูม `camera_span` 176..286 (256 = 1:1) ทดสอบว่าผู้เล่นที่อยู่ไกลกันยังอยู่ในจอ
+ทำตาม `updateCamera` ใน `game.js` แล้ว ไม่ต้องแก้ เว้นแต่เจอปัญหา
 ## 8. กฎการเขียนโค้ด (ฉบับเต็ม: `docs/coding_rules.md`)
 
 - 1 ไฟล์ 1 โมดูล, clock เดียวคือ `clk` (25 MHz) ห้ามสร้าง clock ใหม่ ห้ามใช้สัญญาณอื่นเป็น clock
@@ -345,6 +412,8 @@ You may ONLY create or edit these files:
 - rtl/arena_art.sv
 - rtl/arena_video.sv
 - rtl/arena_camera.sv
+- rtl/hud_art.sv
+- rtl/menu_art.sv
 - sim/tb_arena_video.sv
 
 Rules:

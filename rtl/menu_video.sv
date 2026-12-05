@@ -16,6 +16,7 @@ module menu_video (
     input  wire [1:0]  map_id,
     input  wire [1:0]  class_p1, class_p2,
     input  wire [1:0]  winner,
+    input  wire [3:0]  p_lives,         // {P2, P1}, for the result screen
     output logic       menu_on,         // 1 = this pixel belongs to a menu
     output logic [11:0] rgb
 );

@@ -42,8 +42,10 @@ module arena_video (
     wire signed [21:0] scaled_y = offset_y * $signed({1'b0, camera_span});
     wire signed [11:0] world_x = camera_x + 12'(scaled_x >>> 8);
     wire signed [11:0] world_y = camera_y + 12'(scaled_y >>> 8);
-    wire [8:0] scene_x = world_x < 0 ? 9'd0 : world_x >= 640 ? 9'd319 : world_x[9:1];
-    wire [7:0] scene_y = world_y < 0 ? 8'd0 : world_y >= 480 ? 8'd239 : world_y[8:1];
+    // The browser stage picture (660 x 350) covers world (0,0)-(1319,699).
+    // ROM at half size: 330 x 175.
+    wire [8:0] scene_x = world_x < 0 ? 9'd0 : world_x >= 1320 ? 9'd329 : world_x[10:2];
+    wire [7:0] scene_y = world_y < 0 ? 8'd0 : world_y >= 700 ? 8'd174 : world_y[9:2];
 
     logic signed [11:0] px, py;
     always_ff @(posedge clk) begin
@@ -65,6 +67,8 @@ module arena_video (
     logic [11:0] color;
     always_comb begin
         color = background;
+        if (py >= 12'sd588)                      // open sea
+            color = py < 12'sd592 ? 12'h9cd : 12'h235;
         if (has_wind && (px[2:0] == 3'd0) && px >= wind_x0 && px <= wind_x1 &&
             py >= wind_top && py <= wind_bottom)
             color = 12'h7cc;
@@ -77,7 +81,7 @@ module arena_video (
         if (has_floe && in_box(px, py, floe_x, floe_y, floe_w, 12'sd10))
             color = 12'h6ef;
         if (crate_visible && in_box(px, py, $signed({2'b0, crate_x}),
-                                    $signed({2'b0, crate_y}), 12'sd20, 12'sd20))
+                                    $signed({2'b0, crate_y}), 12'sd32, 12'sd30))
             color = 12'hfd4;
         for (int i = 0; i < 2; i++) begin : penguin
             logic signed [11:0] x, y, top, height;

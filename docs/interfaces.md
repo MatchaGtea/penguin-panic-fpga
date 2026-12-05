@@ -12,7 +12,9 @@
 | Video latency | สีของพิกเซล `(h,v)` ออกหลังจากนั้น **2 clock** (`arena_top` ดีเลย์ sync ให้ตรง) |
 | ลำดับชั้นภาพ | `menu_on` > `hud_on` > `arena_video` |
 | ผู้เล่นใน vector | `{P2, P1}` บิตล่างคือ P1 |
-| พิกัด | พิกเซลโลก signed 12 บิต, y ชี้ลง, `p_x,p_y` = มุมซ้ายบนของเพนกวิน 32x40 |
+| พิกัด | **โลก = พิกัดเกมเว็บ x2**, signed 12 บิต, y ชี้ลง, `p_x,p_y` = มุมซ้ายบนของเพนกวิน 32x40 |
+| กล้อง | `screen = (world - camera) * 256/camera_span + (320,240)` |
+| กล่องอาวุธ | 32x30, มุมซ้ายบน `(crate_x, crate_y)` |
 | ความเร็ว | หน่วย 1/16 พิกเซลต่อเฟรม |
 | กระสุน | 8 ช่อง, 0..3 เริ่มจาก P1, 4..7 จาก P2, `shot_x,y` = จุดกลางกระสุน |
 | ปุ่ม | `[5:0]` P1, `[11:6]` P2: left, right, up, down, shoot, dash |
@@ -186,8 +188,36 @@ module menu_video (
     input  wire [1:0]  map_id,
     input  wire [1:0]  class_p1, class_p2,
     input  wire [1:0]  winner,
+    input  wire [3:0]  p_lives,         // {P2, P1}, for the result screen
     output logic       menu_on,         // 1 = this pixel belongs to a menu
     output logic [11:0] rgb
+);
+```
+
+### `hud_art`
+
+```systemverilog
+module hud_art (
+    input  wire        clk,
+    input  wire        is_weapon,
+    input  wire [2:0]  index,
+    input  wire        is_p2,
+    input  wire [4:0]  x, y,            // inside the picture, top-left = 0,0
+    output logic       opaque,
+    output logic [11:0] color
+);
+```
+
+### `menu_art`
+
+```systemverilog
+module menu_art (
+    input  wire        clk,
+    input  wire [1:0]  kind,
+    input  wire [1:0]  index,
+    input  wire [7:0]  x, y,
+    output logic       opaque,
+    output logic [11:0] color
 );
 ```
 

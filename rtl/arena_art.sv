@@ -5,14 +5,16 @@
 module arena_art (
     input  wire        clk,
     input  wire [1:0]  map_id,
-    input  wire [8:0]  scene_x,         // 0..319 (world x / 2)
-    input  wire [7:0]  scene_y,         // 0..239 (world y / 2)
+    input  wire [8:0]  scene_x,         // 0..329 (world x / 4)
+    input  wire [7:0]  scene_y,         // 0..174 (world y / 4)
     output logic [11:0] color           // valid ONE clock after the address
 );
+    // The stage background colours of the browser game, darker lower down.
     always_ff @(posedge clk) begin
-        if (scene_y >= 8'd220)      color <= 12'h025;      // sea
-        else if (scene_y >= 8'd150) color <= 12'h248;
-        else if (scene_y >= 8'd80)  color <= 12'h37a;
-        else                        color <= 12'h138;
+        case (map_id)
+            2'd1:    color <= scene_y >= 8'd100 ? 12'h567 : 12'h689;
+            2'd2:    color <= scene_y >= 8'd100 ? 12'h123 : 12'h024;
+            default: color <= scene_y >= 8'd100 ? 12'h689 : 12'h79b;
+        endcase
     end
 endmodule

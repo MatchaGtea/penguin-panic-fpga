@@ -7,7 +7,7 @@
 
 ไฟล์ของ lead: `penguin_pkg`, `arena_pixel_clock`, `reset_sync`, `vga_timing`, `keyboard_rx`, `key_decoder`, `font_rom`,
 `player_physics`, `projectile_system`, `combat_rules`, `floe_ctrl`, `arena_game`, `arena_top`, `constr/nexys_a7_100t.xdc`,
-`scripts/build.tcl`, `sim/run.py`, `sim/frame_dump.sv`, `sim/tb_game.sv`, `sim/ps2_keyboard.svh`
+`scripts/build.tcl`, `docs/design/reference/`, `sim/run.py`, `sim/frame_dump.sv`, `sim/tb_game.sv`, `sim/ps2_keyboard.svh`
 
 ## ต้องทำ
 - [ ] เชิญเพื่อน: GitHub repo → Settings → Collaborators → Add people
