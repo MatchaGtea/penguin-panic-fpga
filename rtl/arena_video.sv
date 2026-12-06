@@ -39,13 +39,35 @@ module arena_video (
 );
     import penguin_pkg::*;
 
+    // Ice Cavern's outer platforms and side walls should stay in view even
+    // when both players move close together. Fit the cavern plus a margin
+    // using the same transform for the picture, collision overlay and actors.
+    wire frame_cavern = map_id == MAP_ICE_CAVERN;
+    wire [8:0] view_span = frame_cavern && camera_span < 9'd352 ? 9'd352 : camera_span;
+    wire signed [11:0] span = $signed({3'b000, view_span});
+    wire signed [11:0] half_width = span + (span >>> 2);
+    wire signed [11:0] half_height = span - (span >>> 4);
+
+    function automatic signed [11:0] clamp_center(
+        input logic signed [11:0] center, lower, upper
+    );
+        clamp_center = center < lower ? lower : center > upper ? upper : center;
+    endfunction
+
+    // Bounds are world pixels. The far edges allow for the final VGA pixel
+    // being at (639, 479) and for fixed-point rounding.
+    wire signed [11:0] view_x = frame_cavern ?
+        clamp_center(camera_x, 12'sd1082 - half_width, 12'sd240 + half_width) : camera_x;
+    wire signed [11:0] view_y = frame_cavern ?
+        clamp_center(camera_y, 12'sd611 - half_height, 12'sd104 + half_height) : camera_y;
+
     // ---- clock 1: screen pixel -> world pixel, read background --------
     wire signed [11:0] offset_x = $signed({2'b00, h}) - 12'sd320;
     wire signed [11:0] offset_y = $signed({2'b00, v}) - 12'sd240;
-    wire signed [21:0] scaled_x = offset_x * $signed({1'b0, camera_span});
-    wire signed [21:0] scaled_y = offset_y * $signed({1'b0, camera_span});
-    wire signed [11:0] world_x = camera_x + 12'(scaled_x >>> 8);
-    wire signed [11:0] world_y = camera_y + 12'(scaled_y >>> 8);
+    wire signed [21:0] scaled_x = offset_x * $signed({1'b0, view_span});
+    wire signed [21:0] scaled_y = offset_y * $signed({1'b0, view_span});
+    wire signed [11:0] world_x = view_x + 12'(scaled_x >>> 8);
+    wire signed [11:0] world_y = view_y + 12'(scaled_y >>> 8);
     // The browser stage picture (660 x 350) covers world (0,0)-(1319,699).
     // ROM at half size: 330 x 175.
     wire [8:0] scene_x = world_x < 0 ? 9'd0 : world_x >= 1320 ? 9'd329 : world_x[10:2];
