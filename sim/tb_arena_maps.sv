@@ -27,7 +27,55 @@ module tb_arena_maps;
         end
     endfunction
 
-    task automatic check_map(input logic [1:0] map, input logic [11:0] valid, drop);
+    // Compare against browser coordinates so an unscaled or shifted surface
+    // cannot pass just because the player spawn happens to be on it.
+    task automatic check_surface(input int row, web_x0, web_x1, web_y);
+        if (plat_x0[row*12 +: 12] !== 12'(2 * web_x0) ||
+            plat_x1[row*12 +: 12] !== 12'(2 * web_x1) ||
+            plat_y[row*12 +: 12] !== 12'(2 * web_y))
+            $fatal(1, "map %0d: platform %0d does not match the browser surface", map_id, row);
+    endtask
+
+    task automatic check_layout(input logic [1:0] map);
+        case (map)
+            MAP_STONE_FLOE: begin
+                check_surface(0, 175, 236, 104);
+                check_surface(1, 424, 485, 104);
+                check_surface(2, 292, 368, 123);
+                check_surface(3, 216, 296, 179);
+                check_surface(4, 302, 349, 183);
+                check_surface(5, 364, 444, 179);
+                check_surface(6, 166, 300, 243);
+                check_surface(7, 360, 494, 243);
+            end
+            MAP_ICE_CAVERN: begin
+                check_surface(0, 175, 236, 104);
+                check_surface(1, 424, 485, 104);
+                check_surface(2, 292, 368, 126);
+                check_surface(3, 216, 296, 179);
+                check_surface(4, 364, 444, 179);
+                check_surface(5, 166, 300, 243);
+                check_surface(6, 360, 494, 243);
+            end
+            default: begin
+                check_surface(0, 213, 264, 89);
+                check_surface(1, 309, 351, 89);
+                check_surface(2, 213, 284, 123);
+                check_surface(3, 386, 423, 124);
+                check_surface(4, 309, 350, 146);
+                check_surface(5, 149, 208, 150);
+                check_surface(6, 166, 291, 179);
+                check_surface(7, 293, 361, 187);
+                check_surface(8, 366, 496, 179);
+                check_surface(9, 295, 361, 251);
+            end
+        endcase
+    endtask
+
+    task automatic check_map(
+        input logic [1:0] map, input logic [11:0] valid, drop,
+        input logic [23:0] expected_x, expected_y
+    );
         logic [19:0] seen_crates [0:5];
         map_id = map;
         #1;
@@ -36,7 +84,14 @@ module tb_arena_maps;
         if ({kill_left, kill_right, kill_bottom} !== {-12'sd336, 12'sd1624, 12'sd588})
             $fatal(1, "map %0d: invalid ringout limits", map);
 
+        check_layout(map);
+        if (spawn_x !== expected_x || spawn_y !== expected_y)
+            $fatal(1, "map %0d: incorrect spawn coordinates or player order", map);
+
         for (int i = 0; i < MAX_PLATFORMS; i++) begin
+            if (!plat_valid[i] &&
+                {plat_x0[i*12 +: 12], plat_x1[i*12 +: 12], plat_y[i*12 +: 12]} !== '0)
+                $fatal(1, "map %0d: unused platform %0d is not zero", map, i);
             if (plat_valid[i] && plat_x0[i*12 +: 12] >= plat_x1[i*12 +: 12])
                 $fatal(1, "map %0d: empty platform %0d", map, i);
         end
@@ -55,14 +110,16 @@ module tb_arena_maps;
             end
             seen_crates[i] = {crate_spawn_x, crate_floor_y};
         end
-        crate_slot = 3'd7;
-        #1;
-        if ({crate_spawn_x, crate_floor_y} !== seen_crates[5])
-            $fatal(1, "map %0d: unused crate slot has no safe fallback", map);
+        for (int i = 6; i < 8; i++) begin
+            crate_slot = 3'(i);
+            #1;
+            if ({crate_spawn_x, crate_floor_y} !== seen_crates[5])
+                $fatal(1, "map %0d: unused crate slot %0d has no safe fallback", map, i);
+        end
 
         if (map == MAP_STONE_FLOE) begin
-            if (has_floe !== 1'b1 || floe_start_x < floe_min_x || floe_start_x > floe_max_x ||
-                {floe_min_x, floe_max_x, floe_w, floe_y} !== {12'd600, 12'd668, 12'd52, 12'd486})
+            if ({has_floe, floe_start_x, floe_min_x, floe_max_x, floe_w, floe_y} !==
+                {1'b1, 12'd634, 12'd600, 12'd668, 12'd52, 12'd486})
                 $fatal(1, "Stone Floe: floe does not fit the bottom channel");
         end else if ({has_floe, floe_start_x, floe_min_x, floe_max_x, floe_w, floe_y} !== '0)
             $fatal(1, "map %0d: unexpected floe", map);
@@ -77,10 +134,10 @@ module tb_arena_maps;
 
     initial begin
         crate_slot = 3'd0;
-        check_map(MAP_SHIPWRECK, 12'h3ff, 12'h2bf);
-        check_map(MAP_STONE_FLOE, 12'h0ff, 12'h03f);
-        check_map(MAP_ICE_CAVERN, 12'h07f, 12'h01f);
-        check_map(2'd3, 12'h3ff, 12'h2bf);
+        check_map(MAP_SHIPWRECK, 12'h3ff, 12'h2bf, {12'd848, 12'd440}, {12'd318, 12'd318});
+        check_map(MAP_STONE_FLOE, 12'h0ff, 12'h03f, {12'd844, 12'd444}, {12'd446, 12'd446});
+        check_map(MAP_ICE_CAVERN, 12'h07f, 12'h01f, {12'd844, 12'd444}, {12'd446, 12'd446});
+        check_map(2'd3, 12'h3ff, 12'h2bf, {12'd848, 12'd440}, {12'd318, 12'd318});
         $display("PASS: all arena platforms, player spawns, crate slots, floe and wind");
         $finish;
     end
