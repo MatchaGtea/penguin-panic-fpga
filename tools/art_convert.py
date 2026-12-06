@@ -116,7 +116,8 @@ def index_images(images):
 
 
 def write_mem(name, values, digits):
-    (MEM / name).write_text("".join(f"{v:0{digits}x}\n" for v in values), newline="\n")
+    with (MEM / name).open("w", encoding="ascii", newline="\n") as output:
+        output.write("".join(f"{v:0{digits}x}\n" for v in values))
     return len(values)
 
 
@@ -153,6 +154,19 @@ def penguins():
     palette, flats = index_images(images)
     write_palette("sprite_pal.mem", [palette], 64)
     return {"sprite.mem": write_mem("sprite.mem", [v for f in flats for v in f], 2)}
+
+
+def podium():
+    """One 32 x 32 win frame per class and player for the Result podium."""
+    images = []
+    for class_name in CLASSES:
+        for player in ("p1", "p2"):
+            width, height, rows = load(f"sprites/{class_name}-{player}-win.png")
+            assert width >= 32 and height == 32
+            images.append(to_12bit(crop(rows, 0, 0, 32, 32)))
+    palette, flats = index_images(images)
+    write_palette("podium_pal.mem", [palette], 64)
+    return {"podium.mem": write_mem("podium.mem", [value for frame in flats for value in frame], 2)}
 
 
 def hud():
@@ -251,7 +265,7 @@ def preview():
 
 def main():
     total = 0
-    for build in (backgrounds, penguins, hud, guns, props, menus):
+    for build in (backgrounds, penguins, podium, hud, guns, props, menus):
         for name, count in build().items():
             total += count * 6
             print(f"{name:12s} {count:7d} pixels  {count * 6 / 1024:7.0f} Kb")

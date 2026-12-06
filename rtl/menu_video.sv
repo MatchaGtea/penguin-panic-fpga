@@ -18,7 +18,7 @@ module menu_video (
 );
     import penguin_pkg::*;
 
-    localparam logic [11:0] WHITE = 12'heff, ICE = 12'h9df, MUTED = 12'h79a,
+    localparam logic [11:0] WHITE = 12'heff, ICE = 12'h9df,
         CYAN = 12'h5ef, CORAL = 12'hf75, GOLD = 12'hfd5, GREEN = 12'h4d6,
         PANEL = 12'h012, INSET = 12'h123, EDGE = 12'h345, DARK = 12'h001;
 
@@ -128,11 +128,43 @@ module menu_video (
     wire [2:0] stat_score = y < 9'd126 ? speed_score : y < 9'd140 ? jump_score : weight_score;
     wire [8:0] stat_top = y < 9'd126 ? 9'd114 : y < 9'd140 ? 9'd128 : 9'd142;
     wire [23:0] stat_name = y < 9'd126 ? "SPD" : y < 9'd140 ? "JMP" : "WT ";
-    wire [1:0] result_lives = y < 9'd104 ? p_lives[1:0] : p_lives[3:2];
-    wire [8:0] lives_top = y < 9'd104 ? 9'd88 : 9'd110;
+    wire result_right_player = y >= 9'd114;
+    wire [1:0] result_lives = result_right_player ? p_lives[3:2] : p_lives[1:0];
+    wire [1:0] result_class = result_right_player ? class_p2 : class_p1;
+    wire [8:0] result_name_y = result_right_player ? 9'd119 : 9'd86;
+    wire [8:0] lives_top = result_name_y + 9'd13;
+    wire [11:0] player_color = result_right_player ? CORAL : CYAN;
     wire [11:0] result_team = winner == WIN_P1 ? CYAN : winner == WIN_P2 ? CORAL : GOLD;
     wire [7:0] lives_digit = "0" + {6'b0, result_lives};
     wire [7:0] count_digit = "0" + {6'b0, countdown};
+
+    // Retain only one win pose per class and team in a compact Result ROM.
+    // Transparent pixels fall through to the scenic backdrop.
+    wire draw_result = winner == WIN_DRAW;
+    wire podium_p2 = winner == WIN_P2 || (draw_result && x >= 9'd261);
+    wire [1:0] podium_class = podium_p2 ? class_p2 : class_p1;
+    wire [1:0] pose_class = podium_class == 2'd3 ? CLS_AGILE : podium_class;
+    wire [8:0] pose_left = draw_result ? (podium_p2 ? 9'd264 : 9'd226) : 9'd229;
+    wire [8:0] pose_top = draw_result ? 9'd130 : 9'd100;
+    wire [8:0] pose_size = draw_result ? 9'd32 : 9'd64;
+    wire podium_on = screen == SCR_RESULT && winner != WIN_NONE &&
+                     in_rect(x, y, pose_left, pose_top, pose_size, pose_size);
+    wire [8:0] pose_dx = x - pose_left, pose_dy = y - pose_top;
+    wire [4:0] pose_col = draw_result ? pose_dx[4:0] : pose_dx[5:1];
+    wire [4:0] pose_row = draw_result ? pose_dy[4:0] : pose_dy[5:1];
+    wire [4:0] pose_u = podium_p2 ? 5'd31 - pose_col : pose_col;
+    (* rom_style = "block" *) logic [5:0] podium_image [0:6143];
+    logic [11:0] podium_palette [0:63];
+    initial $readmemh("podium.mem", podium_image);
+    initial $readmemh("podium_pal.mem", podium_palette);
+
+    logic podium_on_q;
+    logic [5:0] podium_index;
+    always_ff @(posedge clk) begin
+        podium_on_q <= podium_on;
+        if (podium_on)
+            podium_index <= podium_image[{pose_class, podium_p2, pose_row, pose_u}];
+    end
 
     logic base_on, scenic_on, art_on, tile_on;
     logic [11:0] base_color;
@@ -339,64 +371,69 @@ module menu_video (
             end
             SCR_RESULT: begin
                 base_on = 1'b1;
-                scenic_on = y < 9'd218;
-                base_color = y == 9'd218 ? EDGE : PANEL;
+                scenic_on = y < 9'd193;
+                base_color = y < 9'd193 ? DARK : y < 9'd199 ? 12'h9ce : PANEL;
                 if (y < 9'd24) begin
-                    if (x < 9'd220)
+                    if (in_rect(x, y, 9'd210, 9'd8, 9'd98, 9'd15)) begin
+                        scenic_on = 1'b0;
+                        base_color = panel(x, y, 9'd210, 9'd8, 9'd98, 9'd15, CYAN, INSET);
+                        text_run = centered(9'd259, 9'd12, 2'd0, map_length(map_id), map_name(map_id), CYAN);
+                    end else begin
                         text_run = line(9'd12, 9'd8, 2'd1, 5'd12, "MATCH RESULT", GOLD);
-                    else
-                        text_run = line(9'd308 - ({4'b0, map_length(map_id)} << 3), 9'd12, 2'd0,
-                                        map_length(map_id), map_name(map_id), CYAN);
-                end else if (in_rect(x, y, 9'd34, 9'd42, 9'd252, 9'd117)) begin
+                    end
+                end else if (in_rect(x, y, 9'd12, 9'd42, 9'd190, 9'd112)) begin
                     scenic_on = 1'b0;
-                    base_color = panel(x, y, 9'd34, 9'd42, 9'd252, 9'd117, result_team, PANEL);
-                    if (y < 9'd82) begin
+                    base_color = panel(x, y, 9'd12, 9'd42, 9'd190, 9'd112, result_team, PANEL);
+                    if (y < 9'd77) begin
                         case (winner)
-                            WIN_P1: text_run = centered(9'd160, 9'd55, 2'd1, 5'd8, "P1 WINS!", CYAN);
-                            WIN_P2: text_run = centered(9'd160, 9'd55, 2'd1, 5'd8, "P2 WINS!", CORAL);
-                            WIN_DRAW: text_run = centered(9'd160, 9'd55, 2'd1, 5'd4, "DRAW", GOLD);
-                            default: text_run = centered(9'd160, 9'd55, 2'd1, 5'd9, "GAME OVER", WHITE);
+                            WIN_P1: text_run = centered(9'd107, 9'd55, 2'd1, 5'd8, "P1 WINS!", CYAN);
+                            WIN_P2: text_run = centered(9'd107, 9'd55, 2'd1, 5'd8, "P2 WINS!", CORAL);
+                            WIN_DRAW: text_run = centered(9'd107, 9'd55, 2'd1, 5'd4, "DRAW", GOLD);
+                            default: text_run = centered(9'd107, 9'd55, 2'd1, 5'd9, "GAME OVER", WHITE);
                         endcase
-                    end else if (y < 9'd130) begin
-                        if (x < 9'd100)
-                            text_run = line(9'd75, lives_top, 2'd0, 5'd2,
-                                            y < 9'd104 ? "P1" : "P2", y < 9'd104 ? CYAN : CORAL);
-                        else if (x >= 9'd184) begin
-                            if (result_lives == 2'd1)
-                                text_run = line(9'd184, lives_top, 2'd0, 5'd6, {lives_digit, " LIFE"}, ICE);
-                            else
-                                text_run = line(9'd184, lives_top, 2'd0, 5'd7, {lives_digit, " LIVES"}, ICE);
-                        end
+                    end else if (y < result_name_y + 9'd8) begin
+                        if (x < 9'd48)
+                            text_run = line(9'd25, result_name_y, 2'd0, 5'd2,
+                                            result_right_player ? "P2" : "P1", player_color);
+                        else
+                            text_run = line(9'd48, result_name_y, 2'd0, class_length(result_class),
+                                            class_name(result_class), ICE);
+                    end else begin
+                        if (result_lives == 2'd1)
+                            text_run = line(9'd127, lives_top, 2'd0, 5'd6, {lives_digit, " LIFE"}, WHITE);
+                        else
+                            text_run = line(9'd127, lives_top, 2'd0, 5'd7, {lives_digit, " LIVES"}, WHITE);
                         for (int i = 0; i < 3; i++) begin
-                            if (in_rect(x, y, 9'd102 + 9'(i * 24), lives_top, 9'd21, 9'd7))
+                            if (in_rect(x, y, 9'd48 + 9'(i * 23), lives_top, 9'd20, 9'd7))
                                 base_color = i < int'(result_lives) ? GREEN : EDGE;
                         end
-                    end else if (y >= 9'd138) begin
-                        if (x < 9'd149)
-                            text_run = line(9'd144 - ({4'b0, class_length(class_p1)} << 3),
-                                            9'd140, 2'd0, class_length(class_p1), class_name(class_p1), CYAN);
-                        else if (x < 9'd172)
-                            text_run = centered(9'd160, 9'd140, 2'd0, 5'd2, "VS", MUTED);
-                        else
-                            text_run = line(9'd176, 9'd140, 2'd0, class_length(class_p2), class_name(class_p2), CORAL);
                     end
-                end else if (in_rect(x, y, card_left, 9'd176, 9'd92, 9'd30)) begin
+                    if (y == 9'd112 && x >= 9'd25 && x < 9'd187)
+                        base_color = EDGE;
+                end else if (in_rect(x, y, 9'd237, 9'd158, 9'd48, 9'd35)) begin
                     scenic_on = 1'b0;
-                    base_color = panel(x, y, card_left, 9'd176, 9'd92, 9'd30,
+                    base_color = y < 9'd163 ? WHITE : y < 9'd166 ? 12'h9ce :
+                                 panel(x, y, 9'd237, 9'd158, 9'd48, 9'd35, 12'h321, 12'h854);
+                end else if (in_rect(x, y, 9'd212, 9'd173, 9'd25, 9'd20) ||
+                             in_rect(x, y, 9'd285, 9'd176, 9'd25, 9'd17)) begin
+                    scenic_on = 1'b0;
+                    base_color = (x < 9'd237 ? y < 9'd177 : y < 9'd180) ? ICE : 12'h643;
+                end else if (in_rect(x, y, card_left, 9'd201, 9'd92, 9'd26)) begin
+                    base_color = panel(x, y, card_left, 9'd201, 9'd92, 9'd26,
                                        result_cursor == card ? WHITE : EDGE,
                                        result_cursor == card ? CYAN : INSET);
                     case (card)
-                        RES_REMATCH: text_run = centered(card_left + 9'd46, 9'd187, 2'd0, 5'd7, "REMATCH",
+                        RES_REMATCH: text_run = centered(card_left + 9'd46, 9'd210, 2'd0, 5'd7, "REMATCH",
                                                          result_cursor == card ? PANEL : WHITE);
                         RES_CHOOSE_AGAIN:
-                            text_run = centered(card_left + 9'd46, y < 9'd191 ? 9'd181 : 9'd192, 2'd0,
-                                                y < 9'd191 ? 5'd6 : 5'd5, y < 9'd191 ? "CHOOSE" : "AGAIN",
+                            text_run = centered(card_left + 9'd46, y < 9'd214 ? 9'd204 : 9'd215, 2'd0,
+                                                y < 9'd214 ? 5'd6 : 5'd5, y < 9'd214 ? "CHOOSE" : "AGAIN",
                                                 result_cursor == card ? PANEL : WHITE);
-                        default: text_run = centered(card_left + 9'd46, 9'd187, 2'd0, 5'd5, "TITLE",
+                        default: text_run = centered(card_left + 9'd46, 9'd210, 2'd0, 5'd5, "TITLE",
                                                      result_cursor == card ? PANEL : WHITE);
                     endcase
-                end else if (y >= 9'd219) begin
-                    text_run = centered(9'd160, 9'd223, 2'd0, 5'd16, "A/D SELECT  C OK", CYAN);
+                end else if (y >= 9'd230) begin
+                    text_run = centered(9'd160, 9'd231, 2'd0, 5'd16, "A/D SELECT  C OK", CYAN);
                 end
             end
             default: ;  // Battle belongs to the world and HUD layers.
@@ -436,6 +473,7 @@ module menu_video (
          (col_q != 7 && glyph[3'd6 - col_q] && (!large_text_q || phase_q >= 3'd6)));
     wire art_pixel = art_on_q && art_opaque;
     wire tile_pixel = tile_on_q && tile_opaque;
+    wire podium_pixel = podium_on_q && podium_index != 6'd0;
     // Keep the scenery visible while retaining contrast for menu labels.
     wire [11:0] dim_art = {1'b0, art_color[11:9], 1'b0, art_color[7:5], 1'b0, art_color[3:1]};
 
@@ -456,8 +494,9 @@ module menu_video (
         phase_q <= text_dx[2:0];
         text_color_q <= text_run.color;
 
-        menu_on <= visible_q && (text_pixel || countdown_edge || art_pixel || tile_pixel || base_on_q);
+        menu_on <= visible_q && (text_pixel || countdown_edge || podium_pixel || art_pixel || tile_pixel || base_on_q);
         rgb <= text_pixel ? text_color_q : countdown_edge ? DARK :
+               podium_pixel ? podium_palette[podium_index] :
                art_pixel ? art_color : tile_pixel ? tile_color :
                title_bg_q ? bg_color : scenic_q && art_opaque ? dim_art : base_color_q;
     end
