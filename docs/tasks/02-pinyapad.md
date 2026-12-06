@@ -272,9 +272,13 @@ module menu_art (
     input  wire [1:0]  index,
     input  wire [7:0]  x, y,
     output wire        opaque,
-    output wire [11:0] color
+    output wire [11:0] color,
+    input  wire [7:0]  bg_x, bg_y,   // พื้นหน้า Title: 0..159, 0..119
+    output wire [11:0] bg_color
 );
 ```
+
+`bg_x, bg_y → bg_color` เป็นช่องอ่านที่สองสำหรับภาพพื้นหน้า Title โดยเฉพาะ (ภาพเดียวกับ kind 3, ทึบทุกจุด, ช้า 1 clock เท่ากัน) ใช้คู่กับ kind 2 เพื่อวาดโลโก้ทับพื้นได้ด้วย instance เดียว · บนจอ VGA ต่อ `bg_x = h[9:2]`, `bg_y = v[9:2]`
 
 ## 7. Spec
 
@@ -340,7 +344,7 @@ module menu_art (
 
 | screen | ภาพอ้างอิง | องค์ประกอบ |
 |---|---|---|
-| TITLE | flow-01 | พื้น `menu_art` kind 3 + โลโก้ kind 2 (188x132 ที่ 66,4) + ปุ่มฟ้า "PRESS C OR [" ที่ 96,138 ขนาด 128x17 กะพริบ · บอร์ดมีแค่ 2 ผู้เล่น ไม่ต้องมีเมนู 1P/Settings |
+| TITLE | flow-01 | พื้นจาก `bg_color` ของ `menu_art` + โลโก้ kind 2 (188x132 ที่ 66,4) ทับเมื่อ `opaque` + ปุ่มฟ้า "PRESS C OR [" ที่ 96,138 ขนาด 128x17 กะพริบ · บอร์ดมีแค่ 2 ผู้เล่น ไม่ต้องมีเมนู 1P/Settings |
 | MAP_VOTE | flow-03 | หัวข้อ "MAP VOTE" ใหญ่ · การ์ด 92x138 สามใบที่ x=12,114,216 y=42 · "STAGE n", ชื่อ SHIPWRECK / STONE FLOE / ICE CAVERN · thumbnail kind 0 (80x60) ที่การ์ด+6,y=72 · ป้าย ICE DECK / PUSH FLOE / ICE FALLS · ตัวชี้ P1 ฟ้า, P2 ส้ม, READY |
 | CHAR_SELECT | flow-04 | รูปใหญ่ kind 1 (64x64) ซ้าย=P1 ขวา=P2 · ช่องเลือก 28x28 สามช่อง (ใช้ `hud_art` รูปหน้า) กลางจอ y=123 · หลอด SPD/JMP/WT 5 ช่อง: Agile 5,3,2 · Heavy 2,2,5 · High Jumper 3,5,2 · สกิล: "*+C SNOWBALL", "AIR *+V SLAM", "X2 GALE FLAP", ทุกคลาส "*+V SLIDE" · thumbnail แผนที่ที่ได้ · "CHARACTER SELECT" ล่างจอ · ไม่ต้องมีช่อง "?" |
 | COUNTDOWN | flow-05 | เลข 3,2,1 ใหญ่ (x8) กลางจอ y=72, "GO!" เมื่อ 0 · "GET READY!" ที่ y=140 · โปร่ง |
