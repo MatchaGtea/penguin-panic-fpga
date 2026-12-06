@@ -138,6 +138,7 @@ module arena_video (
     logic signed [12:0] hand_a, hand_b, grip_x_a, grip_x_b, grip_y_a, grip_y_b;
     logic signed [12:0] su_a, su_b, sv_a, sv_b, gu_a, gu_b, gv_a, gv_b;
     logic [2:0] pose_a, pose_b;
+    logic chilled_strip_a, chilled_strip_b;
     always_comb begin
         sx_a = $signed({p_x[11], p_x[11:0]}) + 13'sd16;
         sx_b = $signed({p_x[23], p_x[23:12]}) + 13'sd16;
@@ -153,6 +154,8 @@ module arena_video (
         sv_b = m_b + 13'sd29;
         sprite_in_a = p_visible[0] && su_a >= 0 && su_a <= 31 && sv_a >= 0 && sv_a <= 31;
         sprite_in_b = p_visible[1] && su_b >= 0 && su_b <= 31 && sv_b >= 0 && sv_b <= 31;
+        chilled_strip_a = k_a >= -13'sd8 && k_a < 13'sd8;
+        chilled_strip_b = k_b >= -13'sd8 && k_b < 13'sd8;
         sprite_u_a = su_a[4:0]; sprite_v_a = sv_a[4:0];
         sprite_u_b = su_b[4:0]; sprite_v_b = sv_b[4:0];
         sprite_class_a = class_p1; sprite_class_b = class_p2;
@@ -238,7 +241,8 @@ module arena_video (
         px <= world_x; py <= world_y;
         sprite_a_q <= sprite_in_a; sprite_b_q <= sprite_in_b;
         gun_a_q <= gun_in_a; gun_b_q <= gun_in_b; crate_q <= crate_in;
-        chilled_a_q <= p_chilled[0]; chilled_b_q <= p_chilled[1];
+        chilled_a_q <= p_chilled[0] && chilled_strip_a;
+        chilled_b_q <= p_chilled[1] && chilled_strip_b;
         hurt_a_q <= p_hurt[0]; hurt_b_q <= p_hurt[1];
         floe_q <= has_floe && world_x >= floe_x && world_x < floe_x + floe_w && world_y >= floe_y && world_y < floe_y + 30;
         floe_u_q <= world_x - floe_x; floe_v_q <= world_y - floe_y;
@@ -291,6 +295,18 @@ module arena_video (
     // Compose the second pipeline stage from the oldest layer to the newest.
     logic [11:0] color;
     logic [2:0] kind_tmp;
+
+    // Approximate the browser's 34% cyan overlay with a one-third RGB blend.
+    function automatic [3:0] chilled_channel(input [3:0] source, input [3:0] tint);
+        logic [6:0] weighted;
+        logic [11:0] scaled;
+        begin
+            weighted = ({3'd0, source} << 1) + {3'd0, tint};
+            scaled = weighted * 12'd85 + 12'd128;
+            chilled_channel = scaled[11:8];
+        end
+    endfunction
+
     always_comb begin
         kind_tmp = 3'd0;
         color = background;
@@ -305,13 +321,29 @@ module arena_video (
         if (|plat_q) color = 12'hf0f;
 `endif
         if (floe_q) begin
-            if (floe_v_q < 13'd4) color = 12'hfff;
-            else if (floe_u_q < 13'd2 || floe_u_q >= $signed(floe_w_q)-13'sd2 || floe_v_q >= 13'd28) color = 12'hfc7;
-            else color = 12'h6ef;
+            if (floe_v_q < 13'd2) color = 12'hfff;
+            else if (floe_v_q < 13'd4) color = 12'hcff;
+            else if (floe_v_q >= 13'd28 || floe_u_q < 13'd2 || floe_u_q >= $signed(floe_w_q)-13'sd2) color = 12'h013;
+            else if (floe_u_q < 13'd12 || floe_u_q >= $signed(floe_w_q)-13'sd12) begin
+                color = 12'h012;
+                if (floe_v_q[2:1] == 2'b01 || floe_v_q[2:1] == 2'b10) color = 12'hfd5;
+                if (floe_v_q[2:1] == 2'b00) color = 12'hff2;
+            end else if (floe_v_q >= 13'd8 && floe_v_q < 13'd12) color = 12'h9ff;
+            else if (floe_v_q >= 13'd14 && floe_v_q < 13'd18) color = 12'h9ff;
+            else if (floe_v_q < 13'd8) color = 12'h3ad;
+            else color = 12'h158;
         end
         if (crate_q && crate_opaque) color = crate_color;
-        if (sprite_a_q && sprite_opaque_a) color = hurt_a_q ? sprite_color_a : chilled_a_q ? ((sprite_color_a & 12'h0ff) | 12'ha00) : sprite_color_a;
-        if (sprite_b_q && sprite_opaque_b) color = hurt_b_q ? sprite_color_b : chilled_b_q ? ((sprite_color_b & 12'h0ff) | 12'ha00) : sprite_color_b;
+        if (sprite_a_q && sprite_opaque_a) begin
+            color = sprite_color_a;
+            if (chilled_a_q) color = {chilled_channel(sprite_color_a[11:8],4'd7), chilled_channel(sprite_color_a[7:4],4'd15), chilled_channel(sprite_color_a[3:0],4'd15)};
+            if (hurt_a_q) color = sprite_color_a;
+        end
+        if (sprite_b_q && sprite_opaque_b) begin
+            color = sprite_color_b;
+            if (chilled_b_q) color = {chilled_channel(sprite_color_b[11:8],4'd7), chilled_channel(sprite_color_b[7:4],4'd15), chilled_channel(sprite_color_b[3:0],4'd15)};
+            if (hurt_b_q) color = sprite_color_b;
+        end
         if (gun_a_q && gun_opaque_a) color = gun_color_a;
         if (gun_b_q && gun_opaque_b) color = gun_color_b;
         for (integer si=0; si<MAX_SHOTS; si=si+1) begin
@@ -329,10 +361,28 @@ module arena_video (
                 endcase
             end
         end
-        if (shock_q[0] && py >= player_y_q[0]+12'sd36 && py < player_y_q[0]+12'sd40 && px >= player_x_q[0]-12'sd50 && px < player_x_q[0]+12'sd82) color=12'hfe6;
-        if (shock_q[1] && py >= player_y_q[1]+12'sd36 && py < player_y_q[1]+12'sd40 && px >= player_x_q[1]-12'sd50 && px < player_x_q[1]+12'sd82) color=12'hfe6;
-        if (flap_q[0] && py >= player_y_q[0]-12'sd10 && py < player_y_q[0]+12'sd4 && px >= player_x_q[0]-12'sd8 && px < player_x_q[0]+12'sd40) color=12'hdff;
-        if (flap_q[1] && py >= player_y_q[1]-12'sd10 && py < player_y_q[1]+12'sd4 && px >= player_x_q[1]-12'sd8 && px < player_x_q[1]+12'sd40) color=12'hdff;
+        if (shock_q[0] && px >= player_x_q[0]-12'sd28 && px < player_x_q[0]+12'sd60 && py >= player_y_q[0]+12'sd8 && py < player_y_q[0]+12'sd40) begin
+            if (py < player_y_q[0]+12'sd10 || py >= player_y_q[0]+12'sd38 || px < player_x_q[0]-12'sd26 || px >= player_x_q[0]+12'sd58) color = 12'h013;
+            if (py >= player_y_q[0]+12'sd16 && py < player_y_q[0]+12'sd18 && px >= player_x_q[0]-12'sd20 && px < player_x_q[0]+12'sd52) color = 12'h5ef;
+            if (py >= player_y_q[0]+12'sd30 && py < player_y_q[0]+12'sd32 && px >= player_x_q[0]-12'sd20 && px < player_x_q[0]+12'sd52) color = 12'h5ef;
+            if (py < player_y_q[0]+12'sd10) color = 12'hfff;
+            if (px < player_x_q[0]-12'sd26 || px >= player_x_q[0]+12'sd58) color = 12'hfd5;
+        end
+        if (shock_q[1] && px >= player_x_q[1]-12'sd28 && px < player_x_q[1]+12'sd60 && py >= player_y_q[1]+12'sd8 && py < player_y_q[1]+12'sd40) begin
+            if (py < player_y_q[1]+12'sd10 || py >= player_y_q[1]+12'sd38 || px < player_x_q[1]-12'sd26 || px >= player_x_q[1]+12'sd58) color = 12'h013;
+            if (py >= player_y_q[1]+12'sd16 && py < player_y_q[1]+12'sd18 && px >= player_x_q[1]-12'sd20 && px < player_x_q[1]+12'sd52) color = 12'h5ef;
+            if (py >= player_y_q[1]+12'sd30 && py < player_y_q[1]+12'sd32 && px >= player_x_q[1]-12'sd20 && px < player_x_q[1]+12'sd52) color = 12'h5ef;
+            if (py < player_y_q[1]+12'sd10) color = 12'hfff;
+            if (px < player_x_q[1]-12'sd26 || px >= player_x_q[1]+12'sd58) color = 12'hfd5;
+        end
+        if (flap_q[0] && py >= player_y_q[0]-12'sd8 && py < player_y_q[0]-12'sd6 && px >= player_x_q[0]+12'sd4 && px < player_x_q[0]+12'sd28) color=12'hdff;
+        if (flap_q[0] && py >= player_y_q[0]-12'sd2 && py < player_y_q[0] && px >= player_x_q[0]-12'sd4 && px < player_x_q[0]+12'sd36) color=12'h5ef;
+        if (flap_q[0] && py >= player_y_q[0]+12'sd6 && py < player_y_q[0]+12'sd8 && px >= player_x_q[0]-12'sd12 && px < player_x_q[0]+12'sd44) color=12'hcff;
+        if (flap_q[0] && py >= player_y_q[0]+12'sd14 && py < player_y_q[0]+12'sd16 && px >= player_x_q[0]-12'sd4 && px < player_x_q[0]+12'sd36) color=12'h5ef;
+        if (flap_q[1] && py >= player_y_q[1]-12'sd8 && py < player_y_q[1]-12'sd6 && px >= player_x_q[1]+12'sd4 && px < player_x_q[1]+12'sd28) color=12'hdff;
+        if (flap_q[1] && py >= player_y_q[1]-12'sd2 && py < player_y_q[1] && px >= player_x_q[1]-12'sd4 && px < player_x_q[1]+12'sd36) color=12'h5ef;
+        if (flap_q[1] && py >= player_y_q[1]+12'sd6 && py < player_y_q[1]+12'sd8 && px >= player_x_q[1]-12'sd12 && px < player_x_q[1]+12'sd44) color=12'hcff;
+        if (flap_q[1] && py >= player_y_q[1]+12'sd14 && py < player_y_q[1]+12'sd16 && px >= player_x_q[1]-12'sd4 && px < player_x_q[1]+12'sd36) color=12'h5ef;
     end
     always_ff @(posedge clk) rgb <= color;
 endmodule
