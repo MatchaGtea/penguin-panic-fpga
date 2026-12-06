@@ -15,8 +15,13 @@ platform row. Deriving crate top Y as the surface height minus 30 keeps the
 crate aligned if the platform height changes. Stone Floe alone enables the
 moving floe, and Ice Cavern alone enables the wind rectangle.
 
-[Stone Floe collision overlay](../../build/pinyapad/stone-floe-platforms.png) ·
-[Ice Cavern collision overlay](../../build/pinyapad/ice-cavern-platforms.png)
+[Stone Floe collision overlay](img/stone-floe-platforms.png) ·
+[Ice Cavern collision overlay](img/ice-cavern-platforms.png)
+
+During close play, the Ice Cavern camera could crop the tall side walls and
+outer platforms. Its viewport now keeps the cavern in frame and applies one
+coordinate transform to art, collision overlays and players.
+[Before-and-after VGA captures](../design/screen_layout.md#ice-cavern-camera)
 
 ## Class tuning
 
@@ -59,7 +64,10 @@ the character column, background color, region flags and text colors by the
 same edge. The second edge registers the color and coverage together. This
 keeps the menu and HUD aligned with the arena and the delayed VGA sync. The
 title uses two read ports of `menu_art` to read the backdrop and the
-transparent logo together.
+transparent logo together. Map Vote, Character Select and Result reuse the
+map thumbnails as subdued full-screen backdrops. Result uses a small ROM of
+winning poses for the right-side podium. The two players have separate team
+sprites and both are shown in a draw.
 
 For knockback, the HUD removes 100 for a three-digit value and subtracts
 80, 40, 20 and 10 where possible. Each subtraction contributes one bit to
@@ -68,7 +76,7 @@ the tens digit. The remainder is the ones digit. The ammo display compares
 the edge-relative geometry with P1 while its text is positioned in normal
 reading order.
 
-![VGA simulation showing the menus, HUD and stage collision overlays](https://github.com/user-attachments/assets/dfed1996-2f9a-4790-a920-dc6a48b25162)
+![VGA simulation showing the menus, HUD and stage collision overlays](img/preview.png)
 
 [Screen coordinates and individual VGA captures](../design/screen_layout.md)
 
@@ -82,5 +90,8 @@ reading order.
   of Stone Floe and Ice Cavern back to their spawn platforms.
 - VGA frame captures exercise the full pixel path and show the overlays
   against the arena art. Dynamic input examples include a shared map vote,
-  confirmed classes, countdown, finite ammo, reduced stocks and a P2 win.
+  confirmed classes, countdown, finite ammo, reduced stocks, both win outcomes
+  and a draw. A framing check sampled 672 combinations of Ice Cavern camera
+  position and zoom and verified that the same restriction stays off on the
+  other maps.
 - Vivado synthesis and board operation are pending.
