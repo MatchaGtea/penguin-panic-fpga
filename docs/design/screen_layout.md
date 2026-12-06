@@ -52,7 +52,7 @@ These PNGs come from the simulated VGA pins. The combined preview and full-size
 captures are available in the handoff under `build/pinyapad/`. Place that
 folder in the repository root to view the image links locally.
 
-![Simulated title, map vote, character select, countdown, HUD, pause, result, and both new stage overlays](../../build/pinyapad/preview.png)
+![Simulated title, map vote, character select, countdown, HUD, pause, result, and both new stage overlays](https://github.com/user-attachments/assets/dfed1996-2f9a-4790-a920-dc6a48b25162)
 
 | Screen | Browser reference | VGA capture |
 |---|---|---|

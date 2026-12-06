@@ -68,7 +68,7 @@ the tens digit. The remainder is the ones digit. The ammo display compares
 the edge-relative geometry with P1 while its text is positioned in normal
 reading order.
 
-![VGA simulation showing the menus, HUD and stage collision overlays](../../build/pinyapad/preview.png)
+![VGA simulation showing the menus, HUD and stage collision overlays](https://github.com/user-attachments/assets/dfed1996-2f9a-4790-a920-dc6a48b25162)
 
 [Screen coordinates and individual VGA captures](../design/screen_layout.md)
 
