@@ -287,9 +287,13 @@ module menu_art (
     input  wire [1:0]  index,
     input  wire [7:0]  x, y,
     output wire        opaque,
-    output wire [11:0] color
+    output wire [11:0] color,
+    input  wire [7:0]  bg_x, bg_y,   // พื้นหน้า Title: 0..159, 0..119
+    output wire [11:0] bg_color
 );
 ```
+
+`bg_x, bg_y → bg_color` เป็นช่องอ่านที่สองสำหรับภาพพื้นหน้า Title โดยเฉพาะ (ภาพเดียวกับ kind 3, ทึบทุกจุด, ช้า 1 clock เท่ากัน) ใช้คู่กับ kind 2 เพื่อวาดโลโก้ทับพื้นได้ด้วย instance เดียว · บนจอ VGA ต่อ `bg_x = h[9:2]`, `bg_y = v[9:2]`
 
 ## โมดูลวาดสนามและกล้อง
 

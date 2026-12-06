@@ -25,8 +25,12 @@ module tb_art;
     reg [7:0] mx = 0, my = 0;
     wire menu_opaque;
     wire [11:0] menu_color;
+    reg [7:0] bgx = 0, bgy = 0;
+    wire [11:0] bg_color;
+    reg [11:0] backdrop;
     menu_art menu (.clk(clk), .kind(kind), .index(which), .x(mx), .y(my),
-                   .opaque(menu_opaque), .color(menu_color));
+                   .opaque(menu_opaque), .color(menu_color),
+                   .bg_x(bgx), .bg_y(bgy), .bg_color(bg_color));
 
     integer pixels_a, pixels_b, differing;
     reg [11:0] first [0:1023];
@@ -69,6 +73,19 @@ module tb_art;
         @(negedge clk) if (!menu_opaque) $fatal(1, "thumbnail centre is clear");
         kind = 2; mx = 0; my = 0;
         @(negedge clk) if (menu_opaque) $fatal(1, "logo corner should be clear");
+
+        // The backdrop port shows the kind 3 picture, and keeps showing it
+        // while the first port reads the logo.
+        for (int n = 0; n < 19200; n += 263) begin   // includes the last pixel
+            kind = 3; mx = n % 160; my = n / 160; bgx = mx; bgy = my;
+            @(negedge clk);
+            if ($isunknown(bg_color) || bg_color !== menu_color)
+                $fatal(1, "backdrop pixel %0d: %h, kind 3 gives %h", n, bg_color, menu_color);
+            backdrop = bg_color;
+            kind = 2; mx = 94; my = 66;
+            @(negedge clk);
+            if (bg_color !== backdrop) $fatal(1, "logo read disturbed the backdrop");
+        end
 
         $display("PASS: sprite, HUD and menu ROMs");
         $finish;
