@@ -134,7 +134,7 @@ module menu_video (
     wire [7:0] lives_digit = "0" + {6'b0, result_lives};
     wire [7:0] count_digit = "0" + {6'b0, countdown};
 
-    logic base_on, art_on, tile_on;
+    logic base_on, scenic_on, art_on, tile_on;
     logic [11:0] base_color;
     logic [1:0] art_kind, art_id;
     logic [7:0] art_x, art_y;
@@ -145,11 +145,14 @@ module menu_video (
     always_comb begin
         base_on = 1'b0;
         base_color = DARK;
+        scenic_on = 1'b0;
         art_on = 1'b0;
         art_kind = 2'd0;
-        art_id = 2'd0;
-        art_x = 8'd0;
-        art_y = 8'd0;
+        // Between panels, enlarge the existing 80 x 60 stage thumbnail
+        // to the 320 x 240 menu. Foreground pictures reuse this read port.
+        art_id = screen == SCR_MAP_VOTE ? cursor_p1 : map_id;
+        art_x = {1'b0, h[9:3]};
+        art_y = {1'b0, v[9:3]};
         tile_on = 1'b0;
         text_run = '0;
 
@@ -171,12 +174,14 @@ module menu_video (
             end
             SCR_MAP_VOTE: begin
                 base_on = 1'b1;
-                base_color = y < 9'd188 ? INSET : PANEL;
+                scenic_on = y < 9'd188;
+                base_color = y == 9'd188 ? EDGE : PANEL;
                 if (y < 9'd25)
                     text_run = centered(9'd160, 9'd7, 2'd1, 5'd8, "MAP VOTE", CYAN);
                 else if (y < 9'd42)
                     text_run = centered(9'd160, 9'd29, 2'd0, 5'd16, "VOTE FOR A STAGE", ICE);
                 else if (in_rect(x, y, card_left, 9'd42, 9'd92, 9'd138)) begin
+                    scenic_on = 1'b0;
                     base_color = panel(x, y, card_left, 9'd42, 9'd92, 9'd138, card_team, PANEL);
                     if (y < 9'd60) begin
                         text_run = centered(card_left + 9'd46, 9'd49, 2'd0, 5'd7,
@@ -227,8 +232,10 @@ module menu_video (
             end
             SCR_CHAR_SELECT: begin
                 base_on = 1'b1;
-                base_color = y < 9'd195 ? INSET : PANEL;
+                scenic_on = y < 9'd194;
+                base_color = y == 9'd194 ? EDGE : PANEL;
                 if (in_rect(x, y, portrait_left - 9'd1, 9'd23, 9'd66, 9'd66)) begin
+                    scenic_on = 1'b0;
                     base_color = panel(x, y, portrait_left - 9'd1, 9'd23, 9'd66, 9'd66, side_team, PANEL);
                     if (in_rect(x, y, portrait_left, 9'd24, 9'd64, 9'd64)) begin
                         art_on = 1'b1;
@@ -239,6 +246,7 @@ module menu_video (
                         art_y = 8'(y - 9'd24);
                     end
                 end else if (in_rect(x, y, side_left, 9'd99, 9'd104, 9'd91)) begin
+                    scenic_on = 1'b0;
                     base_color = panel(x, y, side_left, 9'd99, 9'd104, 9'd91, side_team, PANEL);
                     if (y < 9'd113) begin
                         text_run = centered(side_mid, 9'd102, 2'd0, 5'd12, "STATS&SKILLS", side_team);
@@ -255,6 +263,7 @@ module menu_video (
                                             char_right ? "*+] SLIDE" : "*+V SLIDE", ICE);
                     end
                 end else if (in_rect(x, y, 9'd119, 9'd38, 9'd82, 9'd62)) begin
+                    scenic_on = 1'b0;
                     base_color = panel(x, y, 9'd119, 9'd38, 9'd82, 9'd62, GOLD, PANEL);
                     if (in_rect(x, y, 9'd120, 9'd39, 9'd80, 9'd60)) begin
                         art_on = 1'b1;
@@ -263,12 +272,15 @@ module menu_video (
                         art_y = 8'(y - 9'd39);
                     end
                 end else if (in_rect(x, y, tile_left, 9'd123, 9'd28, 9'd28)) begin
+                    scenic_on = 1'b0;
                     base_color = PANEL;
                     tile_on = 1'b1;
                 end else if ((x == tile_left - 9'd1 || x == tile_left + 9'd28) &&
                              y >= 9'd122 && y <= 9'd151) begin
+                    scenic_on = 1'b0;
                     base_color = tile_team;
                 end else if (tile_x < 9'd28 && (y == 9'd122 || y == 9'd151)) begin
+                    scenic_on = 1'b0;
                     base_color = tile_team;
                 end else if (y >= 9'd199 && y < 9'd215) begin
                     text_run = centered(9'd160, 9'd199, 2'd1, 5'd16, "CHARACTER SELECT", CYAN);
@@ -327,7 +339,8 @@ module menu_video (
             end
             SCR_RESULT: begin
                 base_on = 1'b1;
-                base_color = y < 9'd166 ? INSET : PANEL;
+                scenic_on = y < 9'd218;
+                base_color = y == 9'd218 ? EDGE : PANEL;
                 if (y < 9'd24) begin
                     if (x < 9'd220)
                         text_run = line(9'd12, 9'd8, 2'd1, 5'd12, "MATCH RESULT", GOLD);
@@ -335,6 +348,7 @@ module menu_video (
                         text_run = line(9'd308 - ({4'b0, map_length(map_id)} << 3), 9'd12, 2'd0,
                                         map_length(map_id), map_name(map_id), CYAN);
                 end else if (in_rect(x, y, 9'd34, 9'd42, 9'd252, 9'd117)) begin
+                    scenic_on = 1'b0;
                     base_color = panel(x, y, 9'd34, 9'd42, 9'd252, 9'd117, result_team, PANEL);
                     if (y < 9'd82) begin
                         case (winner)
@@ -367,6 +381,7 @@ module menu_video (
                             text_run = line(9'd176, 9'd140, 2'd0, class_length(class_p2), class_name(class_p2), CORAL);
                     end
                 end else if (in_rect(x, y, card_left, 9'd176, 9'd92, 9'd30)) begin
+                    scenic_on = 1'b0;
                     base_color = panel(x, y, card_left, 9'd176, 9'd92, 9'd30,
                                        result_cursor == card ? WHITE : EDGE,
                                        result_cursor == card ? CYAN : INSET);
@@ -409,7 +424,7 @@ module menu_video (
                    .x(tile_right ? 5'd27 - tile_x[4:0] : tile_x[4:0]),
                    .y(5'(y - 9'd123)), .opaque(tile_opaque), .color(tile_color));
 
-    logic visible_q, base_on_q, title_bg_q, art_on_q, tile_on_q, text_on_q;
+    logic visible_q, base_on_q, title_bg_q, scenic_q, art_on_q, tile_on_q, text_on_q;
     logic countdown_q, large_text_q;
     logic [2:0] col_q, phase_q;
     logic [11:0] base_color_q, text_color_q;
@@ -421,6 +436,8 @@ module menu_video (
          (col_q != 7 && glyph[3'd6 - col_q] && (!large_text_q || phase_q >= 3'd6)));
     wire art_pixel = art_on_q && art_opaque;
     wire tile_pixel = tile_on_q && tile_opaque;
+    // Keep the scenery visible while retaining contrast for menu labels.
+    wire [11:0] dim_art = {1'b0, art_color[11:9], 1'b0, art_color[7:5], 1'b0, art_color[3:1]};
 
     // Clock 1 captures metadata alongside the ROM reads. Clock 2 composites
     // that exact pixel; screen changes do not leak into a previous sample.
@@ -429,6 +446,7 @@ module menu_video (
         base_on_q <= base_on;
         base_color_q <= base_color;
         title_bg_q <= screen == SCR_TITLE && !in_rect(x, y, 9'd96, 9'd138, 9'd128, 9'd17);
+        scenic_q <= scenic_on;
         art_on_q <= art_on;
         tile_on_q <= tile_on;
         text_on_q <= text_on;
@@ -441,6 +459,6 @@ module menu_video (
         menu_on <= visible_q && (text_pixel || countdown_edge || art_pixel || tile_pixel || base_on_q);
         rgb <= text_pixel ? text_color_q : countdown_edge ? DARK :
                art_pixel ? art_color : tile_pixel ? tile_color :
-               title_bg_q ? bg_color : base_color_q;
+               title_bg_q ? bg_color : scenic_q && art_opaque ? dim_art : base_color_q;
     end
 endmodule
