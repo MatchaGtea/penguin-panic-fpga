@@ -1,4 +1,4 @@
-// Verify arena geometry and crate alignment for every map. Owner: Pinyapad.
+// Verify arena geometry, crate alignment and jump routes. Owner: Pinyapad.
 `timescale 1ns / 1ps
 module tb_arena_maps;
     import penguin_pkg::*;
@@ -15,6 +15,31 @@ module tb_arena_maps;
     wire [9:0] crate_spawn_x, crate_floor_y;
 
     arena_maps dut (.*);
+
+    logic clk = 1'b0;
+    logic reset = 1'b1;
+    logic [1:0] class_id = CLS_AGILE;
+    logic [11:0] keys_pressed = '0;
+    wire [23:0] p_y;
+    wire [3:0] p_lives;
+    localparam logic [5:0] PRESS_UP = 6'b000001 << K_UP;
+    localparam logic [5:0] PRESS_DOWN = 6'b000001 << K_DOWN;
+
+    always #5 clk = !clk;
+
+    // Exercise the same class and collision logic as a battle, without weapons.
+    arena_game game (
+        .clk(clk), .reset(reset), .tick(1'b1), .play_enable(1'b1), .new_match(1'b0),
+        .keys_held(12'b0), .keys_pressed(keys_pressed), .class_p1(class_id), .class_p2(class_id),
+        .plat_valid(plat_valid), .plat_drop(plat_drop), .plat_x0(plat_x0), .plat_x1(plat_x1),
+        .plat_y(plat_y), .spawn_x(spawn_x), .spawn_y(spawn_y),
+        .kill_left(kill_left), .kill_right(kill_right), .kill_bottom(kill_bottom),
+        .has_floe(has_floe), .floe_start_x(floe_start_x), .floe_min_x(floe_min_x),
+        .floe_max_x(floe_max_x), .floe_y(floe_y), .floe_w(floe_w),
+        .has_wind(has_wind), .wind_x0(wind_x0), .wind_x1(wind_x1),
+        .wind_top(wind_top), .wind_bottom(wind_bottom),
+        .fire(2'b0), .weapon_id(6'b0), .p_y(p_y), .p_lives(p_lives)
+    );
 
     // Require the entire object's bottom edge to fit on a collision surface.
     function automatic logic supported(input int left_x, width, feet_y);
@@ -132,6 +157,49 @@ module tb_arena_maps;
             $fatal(1, "map %0d: unexpected wind", map);
     endtask
 
+    task automatic frame(input logic [11:0] pressed);
+        @(negedge clk);
+        keys_pressed = pressed;
+        @(posedge clk);
+        #1;
+    endtask
+
+    task automatic check_jump_route(input logic [1:0] map, penguin_class);
+        logic [11:0] surface_y, expected_y;
+        @(negedge clk);
+        map_id = map;
+        class_id = penguin_class;
+        reset = 1'b1;
+        @(negedge clk);
+        reset = 1'b0;
+
+        // Settle on the spawn surface and trigger the second jump near the apex.
+        repeat (4) frame('0);
+        if (p_y !== spawn_y)
+            $fatal(1, "map %0d: failed to settle on spawn surfaces", map);
+        frame({PRESS_UP, PRESS_UP});
+        repeat (19) frame('0);
+        frame({PRESS_UP, PRESS_UP});
+        repeat (75) frame('0);
+
+        surface_y = 12'd358;
+        if (map == MAP_SHIPWRECK)
+            surface_y = penguin_class == CLS_HIGH_JUMPER ? 12'd178 : 12'd246;
+        expected_y = surface_y - 12'(PLAYER_H);
+        if (p_y[11:0] !== expected_y || (map != MAP_SHIPWRECK && p_y[23:12] !== expected_y))
+            $fatal(1, "map %0d class %0d: failed to land on the upper tier (y=%0d,%0d)",
+                   map, penguin_class, p_y[11:0], p_y[23:12]);
+
+        if (map != MAP_SHIPWRECK) begin
+            frame({PRESS_DOWN, PRESS_DOWN});
+            repeat (45) frame('0);
+            if (p_y !== spawn_y)
+                $fatal(1, "map %0d class %0d: failed to drop back to the spawn tier", map, penguin_class);
+        end
+        if (p_lives !== {2'(LIVES_START), 2'(LIVES_START)})
+            $fatal(1, "map %0d class %0d: a player rang out on the jump route", map, penguin_class);
+    endtask
+
     initial begin
         crate_slot = 3'd0;
         check_map(MAP_SHIPWRECK, 12'h3ff, 12'h2bf, {12'd848, 12'd440}, {12'd318, 12'd318});
@@ -139,6 +207,12 @@ module tb_arena_maps;
         check_map(MAP_ICE_CAVERN, 12'h07f, 12'h01f, {12'd844, 12'd444}, {12'd446, 12'd446});
         check_map(2'd3, 12'h3ff, 12'h2bf, {12'd848, 12'd440}, {12'd318, 12'd318});
         $display("PASS: all arena platforms, player spawns, crate slots, floe and wind");
+        for (int c = 0; c < 3; c++) begin
+            check_jump_route(MAP_SHIPWRECK, 2'(c));
+            check_jump_route(MAP_STONE_FLOE, 2'(c));
+            check_jump_route(MAP_ICE_CAVERN, 2'(c));
+        end
+        $display("PASS: all nine arena/class jump routes and lower-stage drop-through");
         $finish;
     end
 endmodule

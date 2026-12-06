@@ -75,8 +75,11 @@ reading order.
 ## Verification
 
 - `python3 sim/run.py all` passes lint and all five Icarus Verilog testbenches.
-- `tb_arena_maps` checks platform widths and masks, player and crate support,
-  crate-slot fallback, ringout limits, floe extent and updraft bounds.
+- `tb_arena_maps` checks browser-to-FPGA platform coordinates, spawn order,
+  player and crate support, unused IDs, ringout limits and map features.
+- The same bench runs all nine map/class jump routes through `arena_game`.
+  It also verifies that both players can drop from the first raised tiers
+  of Stone Floe and Ice Cavern back to their spawn platforms.
 - VGA frame captures exercise the full pixel path and show the overlays
   against the arena art. Dynamic input examples include a shared map vote,
   confirmed classes, countdown, finite ammo, reduced stocks and a P2 win.
