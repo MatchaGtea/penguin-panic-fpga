@@ -175,12 +175,14 @@ module arena_video (
         hand_a = class_p1 == CLS_HEAVY ? 13'sd5 : 13'sd4;
         hand_b = class_p2 == CLS_HEAVY ? 13'sd5 : 13'sd4;
         case (weapon_id[2:0])
-            W_HEAVY, W_SHOTGUN: begin grip_x_a=13'sd5; grip_y_a=13'sd7; end
+            W_HEAVY: begin grip_x_a=13'sd5; grip_y_a=13'sd8; end
+            W_SHOTGUN: begin grip_x_a=13'sd5; grip_y_a=13'sd7; end
             W_LAUNCHER: begin grip_x_a=13'sd7; grip_y_a=13'sd8; end
             default: begin grip_x_a=13'sd6; grip_y_a=13'sd8; end
         endcase
         case (weapon_id[5:3])
-            W_HEAVY, W_SHOTGUN: begin grip_x_b=13'sd5; grip_y_b=13'sd7; end
+            W_HEAVY: begin grip_x_b=13'sd5; grip_y_b=13'sd8; end
+            W_SHOTGUN: begin grip_x_b=13'sd5; grip_y_b=13'sd7; end
             W_LAUNCHER: begin grip_x_b=13'sd7; grip_y_b=13'sd8; end
             default: begin grip_x_b=13'sd6; grip_y_b=13'sd8; end
         endcase
