@@ -214,10 +214,12 @@ module menu_video (
                         end
                     end
                 end else if (y >= 9'd193 && y < 9'd201) begin
-                    if (cursor_p1 == cursor_p2 && cursor_p1 != 2'd3)
+                    if (ready != 2'b11)
+                        text_run = centered(9'd160, 9'd193, 2'd0, 5'd20, "BOTH PLAYERS CONFIRM", WHITE);
+                    else if (cursor_p1 == cursor_p2 && cursor_p1 != 2'd3)
                         text_run = centered(9'd160, 9'd193, 2'd0, 5'd13, "SAME MAP VOTE", GOLD);
                     else
-                        text_run = centered(9'd160, 9'd193, 2'd0, 5'd20, "BOTH PLAYERS CONFIRM", WHITE);
+                        text_run = centered(9'd160, 9'd193, 2'd0, 5'd12, "VOTES LOCKED", WHITE);
                 end else if (y >= 9'd219) begin
                     text_run = x < 9'd160 ? line(9'd12, 9'd223, 2'd0, 5'd10, "P1 A/D + C", CYAN) :
                                             line(9'd228, 9'd223, 2'd0, 5'd10, "P2 < > + [", CORAL);
