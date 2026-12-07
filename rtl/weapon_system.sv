@@ -1,54 +1,135 @@
-// Fire rate, ammo, weapon crates and pickups.  OWNER: Chaiwat.
-// >>> STUB: replace me <<<   See docs/tasks/01-chaiwat.md.
-//
-// Stub behaviour: Pulse only (unlimited), no crates.
+// Handles firing, ammunition, randomized weapon crates, and pickups.
 module weapon_system (
-    input  wire        clk,
-    input  wire        reset,           // reset or new match
-    input  wire        tick,
-    input  wire        running,         // match is advancing
-    input  wire [23:0] p_x, p_y,        // {P2, P1} top-left, pixels
-    input  wire [1:0]  can_pickup,      // alive and not protected
-    input  wire [1:0]  respawn,         // pulse: lost a life, back to Pulse
-    input  wire [1:0]  want_fire,       // wants to shoot this frame
-    input  wire [5:0]  free_slots,      // {P2, P1} free bullet slots 0..4
-    input  wire [9:0]  crate_spawn_x,   // from arena_maps for crate_slot
-    input  wire [9:0]  crate_floor_y,
-    output wire [2:0]  crate_slot,      // which spawn point to ask for
-    output wire [1:0]  fire,            // combinational: a shot leaves now
-    output wire [5:0]  weapon_id,       // {P2, P1}
-    output wire [11:0] ammo,            // {P2, P1}, 6 bits each
-    output wire        crate_visible,
-    output wire        crate_falling,
-    output wire [9:0]  crate_x, crate_y,
-    output wire [2:0]  crate_type
+    input wire clk, input wire reset, input wire tick, input wire running,
+    input wire [23:0] p_x, p_y,
+    input wire [1:0] can_pickup, respawn, want_fire,
+    input wire [5:0] free_slots,
+    input wire [9:0] crate_spawn_x, crate_floor_y,
+    output logic [2:0] crate_slot,
+    output wire [1:0] fire,
+    output wire [5:0] weapon_id,
+    output wire [11:0] ammo,
+    output logic crate_visible, crate_falling,
+    output logic [9:0] crate_x, crate_y,
+    output logic [2:0] crate_type
 );
     import penguin_pkg::*;
+    logic [2:0] weapon_p1, weapon_p2;
+    logic [5:0] ammo_p1, ammo_p2, cooldown1, cooldown2;
+    logic [15:0] random_state;
+    logic [9:0] crate_timer, crate_delay, ground_timer, crate_floor;
+    logic spawn_pending;
+    wire [5:0] gap1, gap2, cap1, cap2;
+    wire [2:0] pellet1, pellet2;
+    wire [5:0] gap1_eff = (gap1 == 0) ? 6'd1 : gap1;
+    wire [5:0] gap2_eff = (gap2 == 0) ? 6'd1 : gap2;
+    wire [5:0] crate_capacity;
 
-    assign weapon_id = {W_PULSE, W_PULSE};
-    assign ammo = 12'd0;
-    assign crate_slot = 3'd0;
-    assign crate_visible = 1'b0;
-    assign crate_falling = 1'b0;
-    assign crate_x = 10'd0;
-    assign crate_y = 10'd0;
-    assign crate_type = W_PULSE;
+    assign weapon_id = {weapon_p2, weapon_p1};
+    assign ammo = {ammo_p2, ammo_p1};
+    weapon_table table_p1 (.weapon_id(weapon_p1), .speed(), .lifetime(), .gap(gap1),
+        .recoil(), .knockback(), .lift(), .percent(), .stun(), .pellets(pellet1), .capacity(cap1));
+    weapon_table table_p2 (.weapon_id(weapon_p2), .speed(), .lifetime(), .gap(gap2),
+        .recoil(), .knockback(), .lift(), .percent(), .stun(), .pellets(pellet2), .capacity(cap2));
+    weapon_table crate_table (.weapon_id(crate_type), .speed(), .lifetime(), .gap(),
+        .recoil(), .knockback(), .lift(), .percent(), .stun(), .pellets(), .capacity(crate_capacity));
 
-    localparam logic [2:0] PULSE_ID = penguin_pkg::W_PULSE;
-    wire [5:0] gap;
-    weapon_table pulse (
-        .weapon_id(PULSE_ID), .speed(), .lifetime(), .gap(gap), .recoil(),
-        .knockback(), .lift(), .percent(), .stun(), .pellets(), .capacity()
-    );
+    // Firing is combinational so the game can allocate a projectile this frame.
+    assign fire[0] = running && !reset && !respawn[0] && want_fire[0] && (cooldown1 == 0) &&
+                     (free_slots[2:0] >= {3'b000, pellet1});
+    assign fire[1] = running && !reset && !respawn[1] && want_fire[1] && (cooldown2 == 0) &&
+                     (free_slots[5:3] >= {3'b000, pellet2});
 
-    for (genvar i = 0; i < 2; i++) begin : shooter
-        logic [5:0] cooldown;
-        assign fire[i] = want_fire[i] && cooldown == 0 && free_slots[i*3 +: 3] != 0;
-        always_ff @(posedge clk) begin
-            if (reset || respawn[i])   cooldown <= '0;
-            else if (tick && running) begin
-                if (fire[i])           cooldown <= gap - 6'd1;
-                else if (cooldown != 0) cooldown <= cooldown - 6'd1;
+    function automatic [15:0] lfsr_next(input [15:0] value);
+        begin
+            lfsr_next = {value[14:0], value[15] ^ value[13] ^ value[12] ^ value[10]};
+            if (lfsr_next == 0) lfsr_next = 16'h1ACE;
+        end
+    endfunction
+    function automatic [2:0] slot_from_random(input [2:0] value);
+        begin
+            case (value)
+                0: slot_from_random=0; 1: slot_from_random=1; 2: slot_from_random=2;
+                3: slot_from_random=3; 4: slot_from_random=4; 5: slot_from_random=5;
+                6: slot_from_random=0; default: slot_from_random=1;
+            endcase
+        end
+    endfunction
+    function automatic [2:0] weapon_from_random(input [2:0] value,
+                                                 input [2:0] held1, input [2:0] held2);
+        logic [2:0] candidate;
+        begin
+            case (value)
+                0: candidate=W_RAPID; 1: candidate=W_HEAVY; 2: candidate=W_RAIL;
+                3: candidate=W_LAUNCHER; 4: candidate=W_MACHINE; 5: candidate=W_SHOTGUN;
+                6: candidate=W_RAPID; default: candidate=W_SHOTGUN;
+            endcase
+            if ((candidate == held1) || (candidate == held2))
+                candidate = (candidate == W_SHOTGUN) ? W_RAPID : candidate + 1'b1;
+            if ((candidate == held1) || (candidate == held2))
+                candidate = (candidate == W_SHOTGUN) ? W_RAPID : candidate + 1'b1;
+            weapon_from_random=candidate;
+        end
+    endfunction
+
+    wire [11:0] px1=p_x[11:0], py1=p_y[11:0], px2=p_x[23:12], py2=p_y[23:12];
+    wire hit_p1 = can_pickup[0] && (px1 < {2'b0,crate_x}+12'd32) &&
+        (px1+12'd32 > {2'b0,crate_x}) && (py1 < {2'b0,crate_y}+12'd30) &&
+        (py1+12'd40 > {2'b0,crate_y});
+    wire hit_p2 = can_pickup[1] && (px2 < {2'b0,crate_x}+12'd32) &&
+        (px2+12'd32 > {2'b0,crate_x}) && (py2 < {2'b0,crate_y}+12'd30) &&
+        (py2+12'd40 > {2'b0,crate_y});
+
+    always_ff @(posedge clk) begin
+        if (reset) begin
+            weapon_p1<=W_PULSE; weapon_p2<=W_PULSE; ammo_p1<=0; ammo_p2<=0;
+            cooldown1<=0; cooldown2<=0; random_state<=16'h1ACE;
+            crate_timer<=0; crate_delay<=10'd227; ground_timer<=0; crate_floor<=0;
+            spawn_pending<=0; crate_slot<=0; crate_visible<=0; crate_falling<=0;
+            crate_x<=0; crate_y<=0; crate_type<=W_RAPID;
+        end else begin
+            if (respawn[0]) begin weapon_p1<=W_PULSE; ammo_p1<=0; cooldown1<=0; end
+            if (respawn[1]) begin weapon_p2<=W_PULSE; ammo_p2<=0; cooldown2<=0; end
+            if (tick && running) begin
+                random_state <= lfsr_next(random_state);
+                if (!respawn[0]) begin
+                    if (fire[0]) begin
+                        cooldown1<=gap1_eff-1'b1;
+                        if (ammo_p1!=0) begin
+                            if (ammo_p1==1) begin weapon_p1<=W_PULSE; ammo_p1<=0; end
+                            else ammo_p1<=ammo_p1-1'b1;
+                        end
+                    end else if (cooldown1!=0) cooldown1<=cooldown1-1'b1;
+                end
+                if (!respawn[1]) begin
+                    if (fire[1]) begin
+                        cooldown2<=gap2_eff-1'b1;
+                        if (ammo_p2!=0) begin
+                            if (ammo_p2==1) begin weapon_p2<=W_PULSE; ammo_p2<=0; end
+                            else ammo_p2<=ammo_p2-1'b1;
+                        end
+                    end else if (cooldown2!=0) cooldown2<=cooldown2-1'b1;
+                end
+                if (!crate_visible) begin
+                    if (spawn_pending) begin
+                        crate_x<=crate_spawn_x; crate_floor<=crate_floor_y; crate_y<=10'd20;
+                        crate_visible<=1; crate_falling<=1; spawn_pending<=0; ground_timer<=0;
+                    end else if (crate_timer+1'b1>=crate_delay) begin
+                        crate_slot<=slot_from_random(random_state[2:0]);
+                        crate_type<=weapon_from_random(random_state[5:3],weapon_p1,weapon_p2);
+                        spawn_pending<=1; crate_timer<=0;
+                    end else crate_timer<=crate_timer+1'b1;
+                end else if (hit_p1 || hit_p2 || (!crate_falling && ground_timer>=419)) begin
+                    // A player can collect a crate while it is still falling.
+                    if (hit_p1) begin weapon_p1<=crate_type; ammo_p1<=crate_capacity; end
+                    else if (hit_p2) begin weapon_p2<=crate_type; ammo_p2<=crate_capacity; end
+                    crate_visible<=0; crate_falling<=0; ground_timer<=0; crate_timer<=0;
+                    crate_delay<=10'd329+{3'b000,random_state[6:0]};
+                end else if (crate_falling) begin
+                    if (crate_y+10'd2>=crate_floor) begin
+                        crate_y<=crate_floor; crate_falling<=0; ground_timer<=0;
+                    end else crate_y<=crate_y+10'd2;
+                end else ground_timer<=ground_timer+1'b1;
             end
         end
     end
