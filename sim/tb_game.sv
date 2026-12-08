@@ -173,6 +173,13 @@ module tb_game;
         repeat (3) @(negedge clk);
         reset = 0;
 
+        // ---- countdown: a new match is set up but not running yet ----
+        play_enable = 0;
+        @(negedge clk) new_match = 1;
+        @(negedge clk) new_match = 0;
+        frames(3);
+        check(p_anim == {ANIM_IDLE, ANIM_IDLE}, "penguins stand (not fall) before the battle starts");
+
         // ---- movement ----
         restart(CLS_AGILE, CLS_HEAVY);
         frames(10);

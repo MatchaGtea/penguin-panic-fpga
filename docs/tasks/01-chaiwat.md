@@ -22,7 +22,7 @@
 | ปุ่ม | P1 | P2 |
 |---|---|---|
 | เดิน / กระโดด / ลง | A D / W / S | ← → / ↑ / ↓ |
-| ยิง (และยืนยันในเมนู) / dash | C / V | [ / ] |
+| ยิง (และยืนยันในเมนู) / dash | Left Shift / Left Ctrl | Right Shift / Right Ctrl |
 | Pause | Esc หรือ P | Esc หรือ P |
 
 เกมต้นแบบเล่นในเบราว์เซอร์ได้ ใช้ดูว่าควรรู้สึกอย่างไร: https://github.com/MatchaGtea/penguin-panic (เปิด `play.html`, โค้ดอยู่ใน `game.js`)
@@ -321,7 +321,7 @@ python3 sim/run.py all
 python3 sim/run.py frame --frames 30
 ```
 
-ตัวเลือก: `--hold D,[` (กดค้าง), `--tap W`, `--map 1`, `--screen 5`, `--classes 0,2`, `--out build/name.png`
+ตัวเลือก: `--hold D,RSHIFT` (กดค้าง), `--tap W`, `--map 1`, `--screen 5`, `--classes 0,2`, `--out build/name.png`
 
 เขียน testbench ใหม่ชื่อ `sim/tb_<ชื่อ>.sv` ให้ชื่อโมดูลตรงกับชื่อไฟล์ พิมพ์ข้อความที่มีคำว่า `PASS` เมื่อผ่าน และเรียก `$fatal(1, "...")` เมื่อผิด ดูตัวอย่างที่ `sim/tb_game.sv`
 

@@ -22,7 +22,7 @@
 | ปุ่ม | P1 | P2 |
 |---|---|---|
 | เดิน / กระโดด / ลง | A D / W / S | ← → / ↑ / ↓ |
-| ยิง (และยืนยันในเมนู) / dash | C / V | [ / ] |
+| ยิง (และยืนยันในเมนู) / dash | Left Shift / Left Ctrl | Right Shift / Right Ctrl |
 | Pause | Esc หรือ P | Esc หรือ P |
 
 เกมต้นแบบเล่นในเบราว์เซอร์ได้ ใช้ดูว่าควรรู้สึกอย่างไร: https://github.com/MatchaGtea/penguin-panic (เปิด `play.html`, โค้ดอยู่ใน `game.js`)
@@ -344,9 +344,9 @@ module menu_art (
 
 | screen | ภาพอ้างอิง | องค์ประกอบ |
 |---|---|---|
-| TITLE | flow-01 | พื้นจาก `bg_color` ของ `menu_art` + โลโก้ kind 2 (188x132 ที่ 66,4) ทับเมื่อ `opaque` + ปุ่มฟ้า "PRESS C OR [" ที่ 96,138 ขนาด 128x17 กะพริบ · บอร์ดมีแค่ 2 ผู้เล่น ไม่ต้องมีเมนู 1P/Settings |
+| TITLE | flow-01 | พื้นจาก `bg_color` ของ `menu_art` + โลโก้ kind 2 (188x132 ที่ 66,4) ทับเมื่อ `opaque` + ปุ่มฟ้า "PRESS SHIFT" ที่ 96,138 ขนาด 128x17 กะพริบ · บอร์ดมีแค่ 2 ผู้เล่น ไม่ต้องมีเมนู 1P/Settings |
 | MAP_VOTE | flow-03 | หัวข้อ "MAP VOTE" ใหญ่ · การ์ด 92x138 สามใบที่ x=12,114,216 y=42 · "STAGE n", ชื่อ SHIPWRECK / STONE FLOE / ICE CAVERN · thumbnail kind 0 (80x60) ที่การ์ด+6,y=72 · ป้าย ICE DECK / PUSH FLOE / ICE FALLS · ตัวชี้ P1 ฟ้า, P2 ส้ม, READY |
-| CHAR_SELECT | flow-04 | รูปใหญ่ kind 1 (64x64) ซ้าย=P1 ขวา=P2 · ช่องเลือก 28x28 สามช่อง (ใช้ `hud_art` รูปหน้า) กลางจอ y=123 · หลอด SPD/JMP/WT 5 ช่อง: Agile 5,3,2 · Heavy 2,2,5 · High Jumper 3,5,2 · สกิล: "*+C SNOWBALL", "AIR *+V SLAM", "X2 GALE FLAP", ทุกคลาส "*+V SLIDE" · thumbnail แผนที่ที่ได้ · "CHARACTER SELECT" ล่างจอ · ไม่ต้องมีช่อง "?" |
+| CHAR_SELECT | flow-04 | รูปใหญ่ kind 1 (64x64) ซ้าย=P1 ขวา=P2 · ช่องเลือก 28x28 สามช่อง (ใช้ `hud_art` รูปหน้า) กลางจอ y=123 · หลอด SPD/JMP/WT 5 ช่อง: Agile 5,3,2 · Heavy 2,2,5 · High Jumper 3,5,2 · สกิล: "*+SHIFT SNOW", "IN AIR: SLAM", "X2 GALE FLAP", ทุกคลาส "*+CTRL SLIDE" · thumbnail แผนที่ที่ได้ · "CHARACTER SELECT" ล่างจอ · ไม่ต้องมีช่อง "?" |
 | COUNTDOWN | flow-05 | เลข 3,2,1 ใหญ่ (x8) กลางจอ y=72, "GO!" เมื่อ 0 · "GET READY!" ที่ y=140 · โปร่ง |
 | BATTLE | | ไม่วาด |
 | PAUSE | flow-07 | กล่องกลางจอ "PAUSED" + ปุ่ม "RESUME" (บอร์ดมีแค่ resume ด้วย Esc/P) ทำพื้นมืดแบบตารางหมากรุกได้: `menu_on = (h[0]^v[0])` สีดำ นอกกล่อง |
@@ -384,7 +384,7 @@ python3 sim/run.py all
 python3 sim/run.py frame --frames 30
 ```
 
-ตัวเลือก: `--hold D,[` (กดค้าง), `--tap W`, `--map 1`, `--screen 5`, `--classes 0,2`, `--out build/name.png`
+ตัวเลือก: `--hold D,RSHIFT` (กดค้าง), `--tap W`, `--map 1`, `--screen 5`, `--classes 0,2`, `--out build/name.png`
 
 เขียน testbench ใหม่ชื่อ `sim/tb_<ชื่อ>.sv` ให้ชื่อโมดูลตรงกับชื่อไฟล์ พิมพ์ข้อความที่มีคำว่า `PASS` เมื่อผ่าน และเรียก `$fatal(1, "...")` เมื่อผิด ดูตัวอย่างที่ `sim/tb_game.sv`
 

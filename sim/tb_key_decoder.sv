@@ -34,8 +34,8 @@ module tb_key_decoder;
     initial begin
         // order must match the bit order in key_decoder
         code[0] = 9'h01C; code[1] = 9'h023; code[2] = 9'h01D; code[3] = 9'h01B;
-        code[4] = 9'h021; code[5] = 9'h02A; code[6] = 9'h16B; code[7] = 9'h174;
-        code[8] = 9'h175; code[9] = 9'h172; code[10] = 9'h054; code[11] = 9'h05B;
+        code[4] = 9'h012; code[5] = 9'h014; code[6] = 9'h16B; code[7] = 9'h174;
+        code[8] = 9'h175; code[9] = 9'h172; code[10] = 9'h059; code[11] = 9'h114;
         repeat (5) @(negedge clk);
         reset = 0;
 
@@ -65,6 +65,15 @@ module tb_key_decoder;
         ps2_press(9'h06B);
         if (held !== 12'b0) $fatal(1, "numpad must be ignored");
         ps2_release(9'h06B);
+
+        // All four Shift/Ctrl keys at once stay separate.
+        for (int k = 0; k < 2; k++) begin ps2_press(code[4 + k]); ps2_press(code[10 + k]); end
+        if (held !== 12'b110000_110000) $fatal(1, "shift/ctrl: %b", held);
+        // A fake shift (E0 12) around an arrow must not touch Left Shift.
+        ps2_release(9'h112);
+        if (held !== 12'b110000_110000) $fatal(1, "fake shift released Left Shift");
+        for (int k = 0; k < 2; k++) begin ps2_release(code[4 + k]); ps2_release(code[10 + k]); end
+        end_frame;
 
         ps2_press(9'h076);
         if (!pause_pressed) $fatal(1, "Esc did not pause");

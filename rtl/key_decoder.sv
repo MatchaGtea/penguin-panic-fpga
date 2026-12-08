@@ -6,8 +6,11 @@
 //             Keyboard auto-repeat does not create new presses.
 //
 //   Bit order, per player: 0 left, 1 right, 2 up, 3 down, 4 shoot, 5 dash
-//   [5:0] = P1 (A D W S C V)    [11:6] = P2 (arrows, [ , ])
+//   [5:0] = P1 (A D W S, Left Shift, Left Ctrl)
+//   [11:6] = P2 (arrows, Right Shift, Right Ctrl)
 //   pause_pressed : Esc or P.
+//   Shift and Ctrl travel in the USB modifier byte, so they do not use up
+//   the 6-key limit of a USB boot keyboard.
 module key_decoder (
     input  wire         clk,
     input  wire         reset,
@@ -30,14 +33,14 @@ module key_decoder (
             9'h023: key = 4'd1;   // D
             9'h01D: key = 4'd2;   // W
             9'h01B: key = 4'd3;   // S
-            9'h021: key = 4'd4;   // C
-            9'h02A: key = 4'd5;   // V
+            9'h012: key = 4'd4;   // Left Shift (E0 12 is a fake shift, not mapped)
+            9'h014: key = 4'd5;   // Left Ctrl
             9'h16B: key = 4'd6;   // Left arrow
             9'h174: key = 4'd7;   // Right arrow
             9'h175: key = 4'd8;   // Up arrow
             9'h172: key = 4'd9;   // Down arrow
-            9'h054: key = 4'd10;  // [
-            9'h05B: key = 4'd11;  // ]
+            9'h059: key = 4'd10;  // Right Shift
+            9'h114: key = 4'd11;  // Right Ctrl
             9'h076: key = 4'd12;  // Esc
             9'h04D: key = 4'd13;  // P
             default: key = 4'd15;

@@ -15,9 +15,9 @@ Three lives each, three maps, three penguin classes.
 | Action | Player 1 | Player 2 |
 |---|---|---|
 | Move / jump / drop | A D / W / S | Left Right / Up / Down |
-| Shoot (confirm) / dash | C / V | [ / ] |
-| Belly slide (on ground), Heavy slam (in air) | S + V | Down + ] |
-| Snowball (Agile) | S + C | Down + [ |
+| Shoot (confirm) / dash | Left Shift / Left Ctrl | Right Shift / Right Ctrl |
+| Belly slide (on ground), Heavy slam (in air) | S + Left Ctrl | Down + Right Ctrl |
+| Snowball (Agile) | S + Left Shift | Down + Right Shift |
 | Gale flap and glide (High Jumper) | W again, hold | Up again, hold |
 | Pause | Esc or P | |
 
@@ -33,10 +33,11 @@ python3 sim/run.py all
 ```
 
 ```bash
-python3 sim/run.py frame --frames 30 --hold "D,["
+python3 sim/run.py frame --frames 30 --hold D,RSHIFT
 ```
 
 The second command writes `build/frame.png`, the picture produced by the VGA pins.
+`python3 sim/run.py screens` redraws every picture in `docs/screens/` (gallery: `docs/screens.md`).
 
 ## Pictures
 
@@ -58,7 +59,22 @@ Needs Vivado with Artix-7 support (Windows or Linux), from the repository root:
 vivado -mode batch -source scripts/build.tcl
 ```
 
-Check `build/timing.rpt`, then program `build/arena_top.bit` with Hardware Manager.
+Check `build/timing.rpt`, then program `build/arena_top.bit` with Hardware Manager, or:
+
+```bash
+vivado -mode batch -nojournal -nolog -source scripts/program.tcl -tclargs build/arena_top.bit
+```
+
+The keyboard test top (`scripts/build_kbd_test.tcl` → `build/kbd_test/kbd_test.bit`) shows held keys on
+the LEDs. Board status and test steps: `docs/board_checklist.md`. Expected screens: `docs/screens.md`.
+
+To work in the Vivado window instead (schematic, device view, timing):
+
+```bash
+vivado -mode batch -source scripts/create_project.tcl
+```
+
+then open `vivado/penguin_panic.xpr` and use Run Synthesis, Run Implementation and Generate Bitstream.
 Connect a VGA monitor, plug a wired USB keyboard into **J5 (USB HOST)**, and keep SW0 down.
 
 ## Layout

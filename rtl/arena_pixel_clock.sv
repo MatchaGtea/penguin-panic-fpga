@@ -1,12 +1,14 @@
-// 100 MHz board clock -> 25 MHz pixel clock. Owner: lead.
+// 100 MHz board clock -> 25.2 MHz pixel clock. Owner: lead.
 // Every register in the design runs on pixel_clock.
+// 25.2 MHz gives 60.0 Hz (VGA wants 25.175 MHz); 25.000 MHz gave 59.5 Hz,
+// which some VGA-to-HDMI adapters reject. VCO = 100 * 31.5 / 5 = 630 MHz.
 
 module arena_pixel_clock(input wire clock100, output wire pixel_clock, locked);
 `ifdef SYNTHESIS
     wire feedback, feedback_buffered, pixel_unbuffered;
     MMCME2_BASE #(
-        .CLKIN1_PERIOD(10.0), .CLKFBOUT_MULT_F(10.0),
-        .DIVCLK_DIVIDE(1), .CLKOUT0_DIVIDE_F(40.0)
+        .CLKIN1_PERIOD(10.0), .CLKFBOUT_MULT_F(31.5),
+        .DIVCLK_DIVIDE(5), .CLKOUT0_DIVIDE_F(25.0)
     ) mmcm (
         .CLKIN1(clock100), .CLKFBIN(feedback_buffered), .CLKFBOUT(feedback),
         .CLKOUT0(pixel_unbuffered), .LOCKED(locked), .PWRDWN(1'b0), .RST(1'b0)

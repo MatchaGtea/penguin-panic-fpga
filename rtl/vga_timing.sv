@@ -1,4 +1,4 @@
-// 640x480 VGA counters, 800 x 525 total at 25 MHz = 59.52 Hz. Owner: lead.
+// 640x480 VGA counters, 800 x 525 total at 25.2 MHz = 60.0 Hz. Owner: lead.
 module vga_timing (
     input  wire        clk,
     output logic [9:0] h = 10'd0,

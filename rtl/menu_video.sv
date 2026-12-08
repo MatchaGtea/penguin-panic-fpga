@@ -119,9 +119,8 @@ module menu_video (
     wire [11:0] tile_team = tile_p1 && (!tile_p2 || tile_x < 9'd14) ? CYAN :
                             tile_p2 ? CORAL : EDGE;
 
-    wire [95:0] skill = char_id == CLS_HEAVY ? (char_right ? "AIR *+] SLAM" : "AIR *+V SLAM") :
-                         char_id == CLS_HIGH_JUMPER ? "X2 GALE FLAP" :
-                         char_right ? "*+[ SNOWBALL" : "*+C SNOWBALL";
+    wire [95:0] skill = char_id == CLS_HEAVY ? "IN AIR: SLAM" :
+                         char_id == CLS_HIGH_JUMPER ? "X2 GALE FLAP" : "*+SHIFT SNOW";
     wire [2:0] speed_score = char_id == CLS_HEAVY ? 3'd2 : char_id == CLS_HIGH_JUMPER ? 3'd3 : 3'd5;
     wire [2:0] jump_score = char_id == CLS_HEAVY ? 3'd2 : char_id == CLS_HIGH_JUMPER ? 3'd5 : 3'd3;
     wire [2:0] weight_score = char_id == CLS_HEAVY ? 3'd5 : 3'd2;
@@ -200,7 +199,7 @@ module menu_video (
                 if (in_rect(x, y, 9'd96, 9'd138, 9'd128, 9'd17)) begin
                     base_color = panel(x, y, 9'd96, 9'd138, 9'd128, 9'd17, ICE,
                                        title_frames[5] ? 12'h28a : CYAN);
-                    text_run = centered(9'd160, 9'd143, 2'd0, 5'd12, "PRESS C OR [",
+                    text_run = centered(9'd160, 9'd143, 2'd0, 5'd11, "PRESS SHIFT",
                                         title_frames[5] ? WHITE : PANEL);
                 end
             end
@@ -258,8 +257,8 @@ module menu_video (
                     else
                         text_run = centered(9'd160, 9'd193, 2'd0, 5'd12, "VOTES LOCKED", WHITE);
                 end else if (y >= 9'd219) begin
-                    text_run = x < 9'd160 ? line(9'd12, 9'd223, 2'd0, 5'd10, "P1 A/D + C", CYAN) :
-                                            line(9'd228, 9'd223, 2'd0, 5'd10, "P2 < > + [", CORAL);
+                    text_run = x < 9'd160 ? line(9'd12, 9'd223, 2'd0, 5'd12, "P1 A/D+SHIFT", CYAN) :
+                                            line(9'd212, 9'd223, 2'd0, 5'd12, "P2 < >+SHIFT", CORAL);
                 end
             end
             SCR_CHAR_SELECT: begin
@@ -291,8 +290,7 @@ module menu_video (
                     end else if (y < 9'd171) begin
                         text_run = centered(side_mid, 9'd158, 2'd0, 5'd12, skill, WHITE);
                     end else begin
-                        text_run = centered(side_mid, 9'd175, 2'd0, 5'd9,
-                                            char_right ? "*+] SLIDE" : "*+V SLIDE", ICE);
+                        text_run = centered(side_mid, 9'd175, 2'd0, 5'd12, "*+CTRL SLIDE", ICE);
                     end
                 end else if (in_rect(x, y, 9'd119, 9'd38, 9'd82, 9'd62)) begin
                     scenic_on = 1'b0;
@@ -318,8 +316,8 @@ module menu_video (
                     text_run = centered(9'd160, 9'd199, 2'd1, 5'd16, "CHARACTER SELECT", CYAN);
                 end else if (y >= 9'd222) begin
                     text_run = centered(9'd160, y < 9'd231 ? 9'd222 : 9'd231, 2'd0,
-                                        y < 9'd231 ? 5'd20 : 5'd15,
-                                        y < 9'd231 ? "A/D OR < > TO SELECT" : "C OR [ TO READY", ICE);
+                                        y < 9'd231 ? 5'd20 : 5'd14,
+                                        y < 9'd231 ? "A/D OR < > TO SELECT" : "SHIFT TO READY", ICE);
                 end else if (x >= 9'd110 && x < 9'd210) begin
                     if (y < 9'd25)
                         text_run = centered(9'd160, 9'd6, 2'd1, 5'd2, "VS", ICE);
@@ -433,7 +431,7 @@ module menu_video (
                                                      result_cursor == card ? PANEL : WHITE);
                     endcase
                 end else if (y >= 9'd230) begin
-                    text_run = centered(9'd160, 9'd231, 2'd0, 5'd16, "A/D SELECT  C OK", CYAN);
+                    text_run = centered(9'd160, 9'd231, 2'd0, 5'd20, "A/D SELECT  SHIFT OK", CYAN);
                 end
             end
             default: ;  // Battle belongs to the world and HUD layers.

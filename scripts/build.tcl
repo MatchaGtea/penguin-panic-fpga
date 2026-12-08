@@ -14,6 +14,8 @@ set_msg_config -id {[Synth 8-4445]} -new_severity ERROR
 synth_design -top arena_top -part xc7a100tcsg324-1
 opt_design
 place_design
+# Copies high fan-out nets (map_id, ROM address) to shorten their routes.
+phys_opt_design
 route_design
 report_utilization -file [file join $out utilization.rpt]
 report_timing_summary -file [file join $out timing.rpt]
