@@ -1,0 +1,43 @@
+# Expected screens (simulation)
+
+Every picture below is drawn by the real design (`arena_top`) in Icarus, pixel by pixel from the VGA
+pins, so this is what the monitor should show. Use it to compare against the board.
+
+Redraw all of them after a change (about 30 minutes):
+
+```bash
+python sim/run.py screens
+```
+
+One picture with your own options: `python sim/run.py frame --map 1 --hold D,LSHIFT --out build/x.png`
+(see the top of `sim/run.py`).
+
+Notes:
+
+- These prove the drawing logic, not the VGA signal itself (cable, monitor timing).
+- Menu screens marked *forced* are drawn by forcing the screen after the battle has started, so their
+  numbers are sample data: the countdown shows "GO!", the result shows full lives. That is not a bug.
+- Penguins and HUD are still placeholders where the team has not finished them.
+
+| # | Simulation | Design reference | Options |
+|---|---|---|---|
+| 1 Title | ![](screens/01-title.png) | ![](design/reference/flow-01-title.png) | `--screen 0` |
+| 2 Map vote | ![](screens/02-map-vote.png) | ![](design/reference/flow-03-mapvote.png) | `--screen 1` (forced) |
+| 3 Character select | ![](screens/03-char-select.png) | ![](design/reference/flow-04-charselect.png) | `--screen 2` (forced) |
+| 4 Countdown | ![](screens/04-countdown.png) | ![](design/reference/flow-05-countdown.png) | `--screen 3` (forced, shows GO!) |
+| 5 Battle, Shipwreck | ![](screens/05-battle-shipwreck.png) | ![](design/reference/flow-06a-basic.png) | `--map 0 --classes 0,1 --frames 60` |
+| 6 Battle, Stone Floe | ![](screens/06-battle-stone-floe.png) | | `--map 1 --classes 1,2 --frames 60` |
+| 7 Battle, Ice Cavern | ![](screens/07-battle-ice-cavern.png) | | `--map 2 --classes 2,0 --frames 60` |
+| 8 Collision surfaces, Shipwreck | ![](screens/08-platforms-shipwreck.png) | | same as 5 + `--platforms` |
+| 9 Collision surfaces, Stone Floe | ![](screens/09-platforms-stone-floe.png) | | same as 6 + `--platforms` |
+| 10 Collision surfaces, Ice Cavern | ![](screens/10-platforms-ice-cavern.png) | | same as 7 + `--platforms` |
+| 11 Walk (P1 right, P2 left) | ![](screens/11-walk.png) | | `--map 0 --frames 20 --hold D,LEFT` |
+| 12 Shoot (both Shift) | ![](screens/12-shoot.png) | | `--map 0 --frames 12 --hold LSHIFT,RSHIFT` |
+| 13 Belly slide (S + Left Ctrl) | ![](screens/13-slide.png) | | `--map 0 --frames 4 --hold S,LCTRL` |
+| 14 Snowball, Agile (S + Left Shift) | ![](screens/14-snowball-agile.png) | | `--map 0 --classes 0,0 --frames 8 --hold S,LSHIFT` |
+| 15 Jump, High Jumper | ![](screens/15-jump-high-jumper.png) | | `--map 0 --classes 2,2 --frames 20 --tap W --hold W` |
+| 16 Pause | ![](screens/16-pause.png) | ![](design/reference/flow-07-paused.png) | `--screen 5` (forced) |
+| 17 Result | ![](screens/17-result.png) | ![](design/reference/flow-08-result.png) | `--screen 6` (forced, sample lives) |
+
+Not captured: the Heavy slam. `frame` starts taps and holds in the same frame, so the penguin is still
+on the ground and slides instead; test the slam on the board (jump, then S + Left Ctrl in the air).

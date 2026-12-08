@@ -37,6 +37,7 @@ python3 sim/run.py frame --frames 30 --hold D,RSHIFT
 ```
 
 The second command writes `build/frame.png`, the picture produced by the VGA pins.
+`python3 sim/run.py screens` redraws every picture in `docs/screens/` (gallery: `docs/screens.md`).
 
 ## Pictures
 
@@ -58,7 +59,14 @@ Needs Vivado with Artix-7 support (Windows or Linux), from the repository root:
 vivado -mode batch -source scripts/build.tcl
 ```
 
-Check `build/timing.rpt`, then program `build/arena_top.bit` with Hardware Manager.
+Check `build/timing.rpt`, then program `build/arena_top.bit` with Hardware Manager, or:
+
+```bash
+vivado -mode batch -nojournal -nolog -source scripts/program.tcl -tclargs build/arena_top.bit
+```
+
+The keyboard test top (`scripts/build_kbd_test.tcl` → `build/kbd_test/kbd_test.bit`) shows held keys on
+the LEDs. Board status and test steps: `docs/board_checklist.md`. Expected screens: `docs/screens.md`.
 
 To work in the Vivado window instead (schematic, device view, timing):
 

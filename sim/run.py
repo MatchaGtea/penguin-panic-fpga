@@ -13,6 +13,7 @@
         --classes 0,2      force the two classes
         --platforms        draw the collision surfaces over the picture
         --out build/x.png  output file
+    python3 sim/run.py screens             every screen in SCREENS -> docs/screens/*.png
 
 If iverilog is not on PATH, set IVERILOG_DIR to the folder that contains it.
 (On Windows use `python` instead of `python3`.)
@@ -34,6 +35,30 @@ KEYS = {
     "LEFT": 0x16B, "RIGHT": 0x174, "UP": 0x175, "DOWN": 0x172,
     "RSHIFT": 0x59, "RCTRL": 0x114, "ESC": 0x76, "P": 0x4D,
 }
+
+# Gallery for docs/screens.md: (file name, frame options).
+# Classes: 0 Agile, 1 Heavy, 2 High Jumper. Maps: 0 Shipwreck, 1 Stone Floe, 2 Ice Cavern.
+SCREENS = [
+    ("01-title", "--screen 0"),
+    ("02-map-vote", "--screen 1"),
+    ("03-char-select", "--screen 2"),
+    ("04-countdown", "--screen 3"),
+    ("05-battle-shipwreck", "--map 0 --classes 0,1 --frames 60"),
+    ("06-battle-stone-floe", "--map 1 --classes 1,2 --frames 60"),
+    ("07-battle-ice-cavern", "--map 2 --classes 2,0 --frames 60"),
+    ("08-platforms-shipwreck", "--map 0 --classes 0,1 --frames 60 --platforms"),
+    ("09-platforms-stone-floe", "--map 1 --classes 1,2 --frames 60 --platforms"),
+    ("10-platforms-ice-cavern", "--map 2 --classes 2,0 --frames 60 --platforms"),
+    ("11-walk", "--map 0 --frames 20 --hold D,LEFT"),
+    ("12-shoot", "--map 0 --frames 12 --hold LSHIFT,RSHIFT"),
+    ("13-slide", "--map 0 --frames 4 --hold S,LCTRL"),
+    ("14-snowball-agile", "--map 0 --classes 0,0 --frames 8 --hold S,LSHIFT"),
+    ("15-jump-high-jumper", "--map 0 --classes 2,2 --frames 20 --tap W --hold W"),
+    ("16-pause", "--screen 5"),
+    ("17-result", "--screen 6"),
+    # Heavy slam is missing: taps and holds start in the same frame, so the
+    # penguin is still on the ground and slides instead.
+]
 
 
 def tool(name):
@@ -145,6 +170,9 @@ def main():
         print("[PASS] lint")
     elif command == "frame":
         frame(args)
+    elif command == "screens":
+        for name, options in SCREENS:
+            frame(options.split() + ["--out", f"docs/screens/{name}.png"])
     elif command == "all":
         compile_design("arena_top", [], BUILD / "lint.vvp")
         print("[PASS] lint")

@@ -1,5 +1,32 @@
 # Nexys A7-100T board test checklist
 
+## Status 2026-12-08
+
+Done on the board:
+
+- `arena_top.bit` and `kbd_test.bit` build with Vivado 2024.2, timing met (arena WNS +3.03 ns) and
+  program the board (DONE high).
+- kbd_test: every key lights its LED, including Left/Right Shift and Left/Right Ctrl held together.
+
+Not verified yet:
+
+- **No VGA picture seen yet.** The VGA-to-HDMI adapter used had no power input; the Nexys A7 VGA
+  port does not supply the 5 V such adapters take from a PC, so the monitor showed "No signal" for
+  both bitstreams. Use a monitor with a VGA input, or an adapter with its own USB power cable.
+- The whole game on the board (section "Integrated game" below).
+
+Changes since the last board session:
+
+- Shoot/dash moved to Shift/Ctrl (P1 left, P2 right) so two players stay inside the USB 6-key limit.
+- Pixel clock 25.2 MHz, so the picture is 60.0 Hz instead of 59.5 Hz.
+
+Next steps:
+
+1. Program `kbd_test.bit`: the screen should show a solid colour that changes with the keys.
+2. Program `arena_top.bit` and work through "Integrated game".
+3. Compare the monitor with the simulated pictures in `docs/screens.md`. Those pictures prove the
+   drawing logic, not the VGA signal itself.
+
 ## Setup
 
 - [ ] Use the Nexys A7-100T (xc7a100tcsg324-1) and a known-good VGA monitor/cable.
