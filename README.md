@@ -59,6 +59,14 @@ vivado -mode batch -source scripts/build.tcl
 ```
 
 Check `build/timing.rpt`, then program `build/arena_top.bit` with Hardware Manager.
+
+To work in the Vivado window instead (schematic, device view, timing):
+
+```bash
+vivado -mode batch -source scripts/create_project.tcl
+```
+
+then open `vivado/penguin_panic.xpr` and use Run Synthesis, Run Implementation and Generate Bitstream.
 Connect a VGA monitor, plug a wired USB keyboard into **J5 (USB HOST)**, and keep SW0 down.
 
 ## Layout

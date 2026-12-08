@@ -141,8 +141,10 @@ module player_physics (
 
     // ---------------- Next velocity and position ------------------------
     logic signed [15:0] nvx, nvy, nx, ny;
-    logic signed [15:0] limit, accel, drag, fall_cap, best_y, surface_y;
-    logic landed, on_floe, dir_right, approaching_floe;
+    logic signed [15:0] limit, accel, drag, fall_cap, best_y, floe_surf;
+    logic signed [15:0] surf [0:MAX_PLATFORMS-1];
+    logic [MAX_PLATFORMS-1:0] touch;
+    logic landed, on_floe, dir_right, approaching_floe, floe_touch, win;
     logic signed [11:0] centre_x, centre_y;
 
     always_comb begin
@@ -218,43 +220,45 @@ module player_physics (
         ny = y + nvy;
 
         // Landing: pick the highest surface the feet crossed from above.
-        best_y = ny;
-        landed = 1'b0;
-        on_floe = 1'b0;
+        // All surfaces are tested at once (a chain of 12 tests was too slow
+        // for one clock). A touched surface wins when no other touched
+        // surface is higher; on a tie the floe wins.
         approaching_floe = slide_t != 0 && !floe_blocked &&
                            (centre_x < floe_x || centre_x > floe_x + floe_w);
-        surface_y = 16'sd0;
-        if (nvy >= 0) begin
-            for (int p = 0; p < MAX_PLATFORMS; p++) begin
-                surface_y = $signed({plat_y[p*12 +: 12], 4'b0}) - 16'sd640;
-                if (plat_valid[p] && !(plat_drop[p] && (drop_t != 0 || do_drop)) &&
-                    nx + 16'sd416 >= $signed({plat_x0[p*12 +: 12], 4'b0}) &&
-                    nx + 16'sd96  <= $signed({plat_x1[p*12 +: 12], 4'b0}) &&
-                    y <= surface_y && surface_y <= best_y) begin
-                    best_y = surface_y;
-                    landed = 1'b1;
-                end
-            end
-            surface_y = $signed({floe_y, 4'b0}) - 16'sd640;
-            if (has_floe && !approaching_floe && !floe_pushed &&
-                nx + 16'sd416 >= $signed({floe_x_next, 4'b0}) &&
-                nx + 16'sd96  <= $signed({floe_x_next + floe_w, 4'b0}) &&
-                y <= surface_y && surface_y <= best_y) begin
-                best_y = surface_y;
-                landed = 1'b1;
-                on_floe = 1'b1;
-            end
+        for (int p = 0; p < MAX_PLATFORMS; p++) begin
+            surf[p] = $signed({plat_y[p*12 +: 12], 4'b0}) - 16'sd640;
+            touch[p] = nvy >= 0 && plat_valid[p] && !(plat_drop[p] && (drop_t != 0 || do_drop)) &&
+                       nx + 16'sd416 >= $signed({plat_x0[p*12 +: 12], 4'b0}) &&
+                       nx + 16'sd96  <= $signed({plat_x1[p*12 +: 12], 4'b0}) &&
+                       y <= surf[p] && surf[p] <= ny;
         end
+        floe_surf = $signed({floe_y, 4'b0}) - 16'sd640;
+        floe_touch = nvy >= 0 && has_floe && !approaching_floe && !floe_pushed &&
+                     nx + 16'sd416 >= $signed({floe_x_next, 4'b0}) &&
+                     nx + 16'sd96  <= $signed({floe_x_next + floe_w, 4'b0}) &&
+                     y <= floe_surf && floe_surf <= ny;
+        best_y = 16'sd0;
+        on_floe = floe_touch;
+        for (int p = 0; p < MAX_PLATFORMS; p++) begin
+            win = touch[p];
+            for (int q = 0; q < MAX_PLATFORMS; q++)
+                if (touch[q] && surf[q] < surf[p]) win = 1'b0;
+            if (win) best_y = best_y | surf[p];     // all winners have the same height
+            if (touch[p] && surf[p] < floe_surf) on_floe = 1'b0;
+        end
+        if (on_floe) best_y = floe_surf;
+        landed = floe_touch || touch != 0;
         if (landed) begin
             ny = best_y;
             nvy = 16'sd0;
         end
     end
 
-    // Ring-out is decided on the new position.
-    wire signed [11:0] next_px = nx >>> 4, next_py = ny >>> 4;
+    // Ring-out is decided on the current (registered) position, so the bullet,
+    // hit and weapon logic does not wait for the landing test. The penguin
+    // respawns one frame later, while it is already off the screen.
     assign ring_out = update && alive &&
-                      (next_px < kill_left || next_px > kill_right || next_py >= kill_bottom);
+                      (px < kill_left || px > kill_right || py >= kill_bottom);
 
     // Velocity changes that must not move the penguin until the next frame.
     logic signed [15:0] cvx, cvy;
@@ -281,7 +285,7 @@ module player_physics (
             face <= !is_p2;
             lives <= clear ? 2'(LIVES_START) : lives - 2'd1;
             percent <= '0;
-            grounded <= 1'b0;
+            grounded <= clear;              // stand (not fall) during the countdown
             riding <= 1'b0;
             air_jump <= 1'b1;
             coyote <= '0;

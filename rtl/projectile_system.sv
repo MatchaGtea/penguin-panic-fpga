@@ -70,12 +70,17 @@ module projectile_system (
     logic [2:0]         n_kind [0:7];
     logic [7:0]         n_ttl [0:7];
 
+    // What each slot does to each player this frame, index = player*8 + slot
+    // (zero when it does not hit that player).
+    logic [11:0] part_kb [0:15];
+    logic [7:0]  part_pct [0:15], part_lift [0:15], part_stun [0:15];
+    logic [15:0] part_chill;
+
+    function automatic logic [7:0] max2(input logic [7:0] a, input logic [7:0] b);
+        max2 = a > b ? a : b;
+    endfunction
+
     always_comb begin
-        bullet_kb = '0;
-        bullet_lift = '0;
-        bullet_pct = '0;
-        bullet_stun = '0;
-        bullet_chill = '0;
         for (int s = 0; s < 8; s++) begin : flight
             logic t;                      // the player this bullet can hit
             logic deflect, hit;
@@ -124,14 +129,30 @@ module projectile_system (
                 end
             end
 
-            if (hit) begin
-                bullet_kb[t*12 +: 12] = bullet_kb[t*12 +: 12] +
-                    (right[s] ? {3'b0, fly_kb[s]} : -{3'b0, fly_kb[s]});
-                bullet_pct[t*8 +: 8] = bullet_pct[t*8 +: 8] + {2'b0, fly_pct[s]};
-                if (fly_lift[s] > bullet_lift[t*8 +: 8]) bullet_lift[t*8 +: 8] = fly_lift[s];
-                if (fly_stun[s] > bullet_stun[t*6 +: 6]) bullet_stun[t*6 +: 6] = fly_stun[s];
-                if (kind[s] == W_SNOWBALL) bullet_chill[t] = 1'b1;
+            for (int i = 0; i < 2; i++) begin
+                part_kb[i*8 + s]   = (hit && t == i) ? (right[s] ? {3'b0, fly_kb[s]} : -{3'b0, fly_kb[s]}) : 12'd0;
+                part_pct[i*8 + s]  = (hit && t == i) ? {2'b0, fly_pct[s]} : 8'd0;
+                part_lift[i*8 + s] = (hit && t == i) ? fly_lift[s] : 8'd0;
+                part_stun[i*8 + s] = (hit && t == i) ? {2'b0, fly_stun[s]} : 8'd0;
+                part_chill[i*8 + s] = hit && t == i && kind[s] == W_SNOWBALL;
             end
+        end
+
+        // Total per player as a tree of 3 levels (a chain of 8 was too slow).
+        for (int i = 0; i < 2; i++) begin : total
+            bullet_kb[i*12 +: 12] =
+                ((part_kb[i*8 + 0] + part_kb[i*8 + 1]) + (part_kb[i*8 + 2] + part_kb[i*8 + 3])) +
+                ((part_kb[i*8 + 4] + part_kb[i*8 + 5]) + (part_kb[i*8 + 6] + part_kb[i*8 + 7]));
+            bullet_pct[i*8 +: 8] =
+                ((part_pct[i*8 + 0] + part_pct[i*8 + 1]) + (part_pct[i*8 + 2] + part_pct[i*8 + 3])) +
+                ((part_pct[i*8 + 4] + part_pct[i*8 + 5]) + (part_pct[i*8 + 6] + part_pct[i*8 + 7]));
+            bullet_lift[i*8 +: 8] =
+                max2(max2(max2(part_lift[i*8 + 0], part_lift[i*8 + 1]), max2(part_lift[i*8 + 2], part_lift[i*8 + 3])),
+                     max2(max2(part_lift[i*8 + 4], part_lift[i*8 + 5]), max2(part_lift[i*8 + 6], part_lift[i*8 + 7])));
+            bullet_stun[i*6 +: 6] = 6'(
+                max2(max2(max2(part_stun[i*8 + 0], part_stun[i*8 + 1]), max2(part_stun[i*8 + 2], part_stun[i*8 + 3])),
+                     max2(max2(part_stun[i*8 + 4], part_stun[i*8 + 5]), max2(part_stun[i*8 + 6], part_stun[i*8 + 7]))));
+            bullet_chill[i] = part_chill[i*8 +: 8] != 0;
         end
 
         // ---------------- New bullets --------------------------------------
