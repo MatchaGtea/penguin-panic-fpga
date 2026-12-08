@@ -38,7 +38,15 @@ module frame_dump;
         if ($value$plusargs("CLASS2=%d", forced)) force dut.class_p2 = forced[1:0];
 
         repeat (20) @(posedge dut.pixel_clock);
-        // Let the players land before any key is sent.
+        // Walk Title -> Map Vote -> Character Select -> Countdown -> Battle with the
+        // real keyboard path, as the real screen_fsm needs, then let the players land.
+        repeat (3) skip_frame;
+        ps2_press(9'h021); ps2_release(9'h021); skip_frame;               // P1 shoot: title
+        ps2_press(9'h021); ps2_press(9'h054); skip_frame;                 // both confirm map
+        ps2_release(9'h021); ps2_release(9'h054); skip_frame;
+        ps2_press(9'h021); ps2_press(9'h054); skip_frame;                 // both confirm class
+        ps2_release(9'h021); ps2_release(9'h054); skip_frame;
+        for (count = 0; count < 200 && dut.screen != 3'd4; count = count + 1) skip_frame;
         repeat (3) skip_frame;
 
         for (int n = 0; n < 16; n++) begin
