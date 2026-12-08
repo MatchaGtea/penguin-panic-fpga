@@ -5,7 +5,10 @@ module arena_top (
     input  wire [0:0]  SW,
     input  wire        PS2_CLK, PS2_DATA,     // USB keyboard on J5
     output logic [3:0] VGA_R, VGA_G, VGA_B,
-    output logic       VGA_HS, VGA_VS
+    output logic       VGA_HS, VGA_VS,
+    // Board check without a monitor: [11:0] held keys (same as kbd_test),
+    // [12] clock locked and out of reset, [15:13] screen number (SCR_*).
+    output logic [15:0] LED
 );
     // ---------------- Clock, reset, video timing ------------------------
     wire pixel_clock, locked, reset, clear_match;
@@ -165,5 +168,6 @@ module arena_top (
         VGA_HS <= hs_pipe[1];
         VGA_VS <= vs_pipe[1];
         {VGA_R, VGA_G, VGA_B} <= blank_pipe[1] ? 12'h000 : pixel;
+        LED <= {screen, !reset, keys_held};
     end
 endmodule

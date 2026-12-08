@@ -32,7 +32,7 @@
 ```mermaid
 flowchart TD
     KB[คีย์บอร์ด USB J5] --> RX[keyboard_rx] --> DEC[key_decoder]
-    CLK[arena_pixel_clock 25MHz] --> RST[reset_sync]
+    CLK[arena_pixel_clock 25.2MHz] --> RST[reset_sync]
     DEC --> FSM[screen_fsm]
     DEC --> GAME[arena_game]
     FSM -- cursor/resolve --> CFG[arena_config]
@@ -70,7 +70,7 @@ stateDiagram-v2
 
 ### หลักการเวลา
 
-- ทั้งระบบใช้ clock เดียว `pixel_clock` 25 MHz
+- ทั้งระบบใช้ clock เดียว `pixel_clock` 25.2 MHz
 - `tick` = พัลส์ 1 clock ต่อเฟรม (~60 ครั้ง/วินาที) ตอนจอเริ่มช่วง vertical blank ตรรกะเกมอัปเดตเฉพาะตอน `tick`
 - โมดูลวาดภาพได้ `h` (0..799), `v` (0..524) และต้องส่งสีของพิกเซลนั้นออกมา **หลังจากนั้น 2 clock พอดี**
 
@@ -92,6 +92,7 @@ brew install git python icarus-verilog gh
 1. Git: https://git-scm.com/download/win
 2. Python 3: https://www.python.org/downloads/ (ติ๊ก "Add python.exe to PATH")
 3. Icarus Verilog: https://bleyer.org/icarus/ (ติ๊ก "Add executable folder(s) to the user PATH") โค้ดทดสอบกับ 13.0 ส่วน installer บน Windows อาจเป็น 12 ซึ่งยังไม่ได้ทดสอบ ถ้า compile ของเดิมไม่ผ่าน ให้ส่ง error ให้ lead
+   ถ้า Windows Defender บล็อก installer นี้: ติดตั้ง MSYS2 (https://www.msys2.org/) แล้วรัน `pacman -S mingw-w64-ucrt-x86_64-iverilog` จากนั้นใน PowerShell ตั้ง `$env:IVERILOG_DIR='C:\msys64\ucrt64\bin'` และเพิ่ม `C:\msys64\ucrt64\bin` ไว้**ท้าย** PATH (ถ้าใส่ไว้หน้า python ของ MSYS2 จะมาแทน python ของเรา)
 4. ปิดแล้วเปิดเทอร์มินัลใหม่ ในคำสั่งต่อจากนี้ใช้ `python` แทน `python3`
 
 **ทั้งสองระบบ (แนะนำ)**: VS Code + extension "Verilog-HDL/SystemVerilog" และ GTKWave หรือ Surfer (https://surfer-project.org) ไว้ดู waveform
@@ -296,7 +297,7 @@ module weapon_table (
 การผลัก ถอย (recoil) และ % ถูกคำนวณใน game logic จากค่าตารางนี้ คุณไม่ต้องเขียนเอง
 ## 8. กฎการเขียนโค้ด (ฉบับเต็ม: `docs/coding_rules.md`)
 
-- 1 ไฟล์ 1 โมดูล, clock เดียวคือ `clk` (25 MHz) ห้ามสร้าง clock ใหม่ ห้ามใช้สัญญาณอื่นเป็น clock
+- 1 ไฟล์ 1 โมดูล, clock เดียวคือ `clk` (25.2 MHz) ห้ามสร้าง clock ใหม่ ห้ามใช้สัญญาณอื่นเป็น clock
 - `always_ff @(posedge clk)` ใช้ `<=` · `always_comb` ใช้ `=` และกำหนดค่าเริ่มต้นให้ครบทุกเส้นทาง (ห้ามเกิด latch)
 - ห้ามใช้ `/` หรือ `%` กับตัวแปร (หาร 2^n ใช้ shift) ห้ามใช้ `#delay` ในไฟล์ `rtl/`
 - port ห้ามเป็น array แบบ unpacked ให้ใช้ vector ยาว เช่น `p_x[i*12 +: 12]` (บิตล่าง = P1)
@@ -372,7 +373,7 @@ Rules:
 - Do not edit any other file. Do not change the port list of any module that
   arena_top.sv or arena_game.sv instantiates.
 - SystemVerilog subset that both Icarus Verilog -g2012 and Vivado accept.
-- Single 25 MHz clock, synchronous design, no latches, no variable division.
+- Single 25.2 MHz clock, synchronous design, no latches, no variable division.
 - Comment the code in English.
 - Work in small steps. After each step run `python3 sim/run.py all` and show me
   the result. Never claim a test passed without running it.

@@ -6,7 +6,7 @@
 
 | เรื่อง | ค่า |
 |---|---|
-| Clock | `pixel_clock` 25 MHz ตัวเดียว |
+| Clock | `pixel_clock` 25.2 MHz ตัวเดียว |
 | `tick` | สูง 1 clock ต่อเฟรม ที่ `h==0 && v==480` |
 | จอ | `h` 0..799, `v` 0..524, มองเห็น 640x480 |
 | Video latency | สีของพิกเซล `(h,v)` ออกหลังจากนั้น **2 clock** (`arena_top` ดีเลย์ sync ให้ตรง) |
@@ -398,7 +398,7 @@ module arena_game (
 
 ```systemverilog
 module keyboard_rx (
-    input  wire        clk,         // 25 MHz
+    input  wire        clk,         // 25.2 MHz
     input  wire        reset,
     input  wire        ps2_clk,
     input  wire        ps2_data,

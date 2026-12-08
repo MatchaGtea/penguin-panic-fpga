@@ -8,6 +8,7 @@
         --frames 90        simulate 90 game frames before the picture
         --hold D,LEFT      keys held down (A D W S LSHIFT LCTRL LEFT RIGHT UP DOWN RSHIFT RCTRL ESC P)
         --tap W            keys pressed and released at the start
+        --wait 6           frames between the taps and the holds (jump, then act in the air)
         --map 1            force the map (0 Shipwreck, 1 Stone Floe, 2 Ice Cavern)
         --screen 0         force the screen (0 Title ... 6 Result), for menu design
         --classes 0,2      force the two classes
@@ -33,7 +34,7 @@ MEM = ROOT / "mem"
 KEYS = {
     "A": 0x1C, "D": 0x23, "W": 0x1D, "S": 0x1B, "LSHIFT": 0x12, "LCTRL": 0x14,
     "LEFT": 0x16B, "RIGHT": 0x174, "UP": 0x175, "DOWN": 0x172,
-    "RSHIFT": 0x59, "RCTRL": 0x114, "ESC": 0x76, "P": 0x4D,
+    "RSHIFT": 0x159, "RCTRL": 0x114, "ESC": 0x76, "P": 0x4D,
 }
 
 # Gallery for docs/screens.md: (file name, frame options).
@@ -53,11 +54,10 @@ SCREENS = [
     ("12-shoot", "--map 0 --frames 12 --hold LSHIFT,RSHIFT"),
     ("13-slide", "--map 0 --frames 4 --hold S,LCTRL"),
     ("14-snowball-agile", "--map 0 --classes 0,0 --frames 8 --hold S,LSHIFT"),
-    ("15-jump-high-jumper", "--map 0 --classes 2,2 --frames 20 --tap W --hold W"),
-    ("16-pause", "--screen 5"),
-    ("17-result", "--screen 6"),
-    # Heavy slam is missing: taps and holds start in the same frame, so the
-    # penguin is still on the ground and slides instead.
+    ("15-gale-glide-high-jumper", "--map 0 --classes 2,2 --tap W --wait 6 --hold W --frames 10"),
+    ("16-slam-heavy", "--map 0 --classes 1,1 --tap W --wait 8 --hold S,LCTRL --frames 1"),
+    ("17-pause", "--screen 5"),
+    ("18-result", "--screen 6"),
 ]
 
 
@@ -112,7 +112,7 @@ def run_testbench(name):
 
 
 def frame(args):
-    options = {"--frames": "30", "--hold": "", "--tap": "", "--map": None,
+    options = {"--frames": "30", "--hold": "", "--tap": "", "--wait": None, "--map": None,
                "--screen": None, "--classes": None, "--out": "build/frame.png"}
     defines = []
     while args:
@@ -139,6 +139,8 @@ def frame(args):
     for prefix, text in (("HOLD", options["--hold"]), ("TAP", options["--tap"])):
         for index, code in enumerate(codes(text)):
             plus.append(f"+{prefix}{index}={code:x}")
+    if options["--wait"] is not None:
+        plus.append(f"+WAIT={int(options['--wait'])}")
     if options["--map"] is not None:
         plus.append(f"+MAP={int(options['--map'])}")
     if options["--screen"] is not None:
