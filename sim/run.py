@@ -6,7 +6,7 @@
     python3 sim/run.py tb_game             run one testbench
     python3 sim/run.py frame               picture of the screen -> build/frame.png
         --frames 90        simulate 90 game frames before the picture
-        --hold D,LEFT      keys held down (A D W S C V LEFT RIGHT UP DOWN [ ] ESC P)
+        --hold D,LEFT      keys held down (A D W S LSHIFT LCTRL LEFT RIGHT UP DOWN RSHIFT RCTRL ESC P)
         --tap W            keys pressed and released at the start
         --map 1            force the map (0 Shipwreck, 1 Stone Floe, 2 Ice Cavern)
         --screen 0         force the screen (0 Title ... 6 Result), for menu design
@@ -30,9 +30,9 @@ BUILD = ROOT / "build"
 MEM = ROOT / "mem"
 
 KEYS = {
-    "A": 0x1C, "D": 0x23, "W": 0x1D, "S": 0x1B, "C": 0x21, "V": 0x2A,
+    "A": 0x1C, "D": 0x23, "W": 0x1D, "S": 0x1B, "LSHIFT": 0x12, "LCTRL": 0x14,
     "LEFT": 0x16B, "RIGHT": 0x174, "UP": 0x175, "DOWN": 0x172,
-    "[": 0x54, "]": 0x5B, "ESC": 0x76, "P": 0x4D,
+    "RSHIFT": 0x59, "RCTRL": 0x114, "ESC": 0x76, "P": 0x4D,
 }
 
 

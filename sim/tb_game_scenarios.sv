@@ -38,14 +38,14 @@ module tb_game_scenarios;
         // Walk the real menu flow through the keyboard path: Title -> Map Vote ->
         // Character Select -> Countdown -> Battle.
         require(dut.screen == SCR_TITLE, "power-up starts on the title screen");
-        ps2_press(9'h021); skip_frame(); ps2_release(9'h021); skip_frame(); // P1 shoot
+        ps2_press(9'h012); skip_frame(); ps2_release(9'h012); skip_frame(); // P1 shoot
         require(dut.screen == SCR_MAP_VOTE, "title confirm opens the map vote");
         // Both players confirm in the same frame, then the class screen needs the same.
-        ps2_press(9'h021); ps2_press(9'h054); skip_frame();
-        ps2_release(9'h021); ps2_release(9'h054); skip_frame();
+        ps2_press(9'h012); ps2_press(9'h059); skip_frame();
+        ps2_release(9'h012); ps2_release(9'h059); skip_frame();
         require(dut.screen == SCR_CHAR_SELECT, "both map votes open class select");
-        ps2_press(9'h021); ps2_press(9'h054); skip_frame();
-        ps2_release(9'h021); ps2_release(9'h054); skip_frame();
+        ps2_press(9'h012); ps2_press(9'h059); skip_frame();
+        ps2_release(9'h012); ps2_release(9'h059); skip_frame();
         require(dut.screen == SCR_COUNTDOWN, "both class picks start the countdown");
         // 4 values x 36 frames; guard so a stuck countdown fails instead of hanging.
         while (dut.screen == SCR_COUNTDOWN && frames < 400) skip_frame();
@@ -56,13 +56,13 @@ module tb_game_scenarios;
         ps2_press(9'h174); // P2 right arrow
         ps2_press(9'h01D); // P1 jump
         ps2_press(9'h175); // P2 jump
-        ps2_press(9'h021); // P1 shoot/confirm
-        ps2_press(9'h054); // P2 shoot/confirm
+        ps2_press(9'h012); // P1 shoot/confirm
+        ps2_press(9'h059); // P2 shoot/confirm
         require(dut.keys_held[1] && dut.keys_held[7] && dut.keys_held[2] && dut.keys_held[8],
                 "simultaneous P1/P2 movement and jump held");
         require(dut.keys_held[4] && dut.keys_held[10], "simultaneous shoot keys held");
         ps2_release(9'h023); ps2_release(9'h174); ps2_release(9'h01D);
-        ps2_release(9'h175); ps2_release(9'h021); ps2_release(9'h054);
+        ps2_release(9'h175); ps2_release(9'h012); ps2_release(9'h059);
         require(dut.keys_held == 0, "all keys release cleanly");
 
         // Exercise pause toggle and ensure it returns from Pause to Battle.

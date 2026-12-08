@@ -12,7 +12,7 @@
 
 - [ ] Build and program `build/kbd_test/kbd_test.bit` with `scripts/build_kbd_test.tcl`.
 - [ ] VGA sync is stable and the diagnostic screen does not flicker.
-- [ ] Test each key alone: A, D, W, S, C, V, arrows, `[`, `]`, Esc and P.
+- [ ] Test each key alone: A, D, W, S, Left Shift, Left Ctrl, arrows, Right Shift, Right Ctrl, Esc and P.
 - [ ] LED[11:0] tracks held keys and returns low after release; LED[15:12] changes with the scan code.
 - [ ] Test simultaneous P1/P2 inputs (left/right, jump, shoot/dash: six held keys).
 - [ ] Record any missing key combination; suggest moving affected bindings to Ctrl/Shift for lead review.

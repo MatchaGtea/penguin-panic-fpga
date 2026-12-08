@@ -15,9 +15,9 @@ Three lives each, three maps, three penguin classes.
 | Action | Player 1 | Player 2 |
 |---|---|---|
 | Move / jump / drop | A D / W / S | Left Right / Up / Down |
-| Shoot (confirm) / dash | C / V | [ / ] |
-| Belly slide (on ground), Heavy slam (in air) | S + V | Down + ] |
-| Snowball (Agile) | S + C | Down + [ |
+| Shoot (confirm) / dash | Left Shift / Left Ctrl | Right Shift / Right Ctrl |
+| Belly slide (on ground), Heavy slam (in air) | S + Left Ctrl | Down + Right Ctrl |
+| Snowball (Agile) | S + Left Shift | Down + Right Shift |
 | Gale flap and glide (High Jumper) | W again, hold | Up again, hold |
 | Pause | Esc or P | |
 
@@ -33,7 +33,7 @@ python3 sim/run.py all
 ```
 
 ```bash
-python3 sim/run.py frame --frames 30 --hold "D,["
+python3 sim/run.py frame --frames 30 --hold D,RSHIFT
 ```
 
 The second command writes `build/frame.png`, the picture produced by the VGA pins.
