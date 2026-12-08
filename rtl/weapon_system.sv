@@ -16,7 +16,9 @@ module weapon_system (
     import penguin_pkg::*;
     logic [2:0] weapon_p1, weapon_p2;
     logic [5:0] ammo_p1, ammo_p2, cooldown1, cooldown2;
-    logic [15:0] random_state;
+    // Seeded once at power-up and never reset, so every match gets a different
+    // crate sequence (a reset on new_match made the first crate identical each time).
+    logic [15:0] random_state = 16'h1ACE;
     logic [9:0] crate_timer, crate_delay, ground_timer, crate_floor;
     logic spawn_pending;
     wire [5:0] gap1, gap2, cap1, cap2;
@@ -46,23 +48,23 @@ module weapon_system (
             if (lfsr_next == 0) lfsr_next = 16'h1ACE;
         end
     endfunction
-    function automatic [2:0] slot_from_random(input [2:0] value);
+    // Scale an 8-bit random value to 0..5 with a constant multiply (value*6/256).
+    // Each result has 42 or 43 of the 256 inputs, so the choice is almost uniform,
+    // unlike folding the unused 6 and 7 back onto 0 and 1.
+    function automatic [2:0] pick_of_six(input [7:0] value);
+        logic [10:0] scaled;
         begin
-            case (value)
-                0: slot_from_random=0; 1: slot_from_random=1; 2: slot_from_random=2;
-                3: slot_from_random=3; 4: slot_from_random=4; 5: slot_from_random=5;
-                6: slot_from_random=0; default: slot_from_random=1;
-            endcase
+            scaled = value * 3'd6;
+            pick_of_six = scaled[10:8];
         end
     endfunction
-    function automatic [2:0] weapon_from_random(input [2:0] value,
+    function automatic [2:0] weapon_from_random(input [7:0] value,
                                                  input [2:0] held1, input [2:0] held2);
         logic [2:0] candidate;
         begin
-            case (value)
+            case (pick_of_six(value))
                 0: candidate=W_RAPID; 1: candidate=W_HEAVY; 2: candidate=W_RAIL;
-                3: candidate=W_LAUNCHER; 4: candidate=W_MACHINE; 5: candidate=W_SHOTGUN;
-                6: candidate=W_RAPID; default: candidate=W_SHOTGUN;
+                3: candidate=W_LAUNCHER; 4: candidate=W_MACHINE; default: candidate=W_SHOTGUN;
             endcase
             if ((candidate == held1) || (candidate == held2))
                 candidate = (candidate == W_SHOTGUN) ? W_RAPID : candidate + 1'b1;
@@ -71,6 +73,10 @@ module weapon_system (
             weapon_from_random=candidate;
         end
     endfunction
+
+    // Free-running: it advances on every clock, so the value sampled when a crate
+    // spawns depends on how long the players spent in menus and matches.
+    always_ff @(posedge clk) random_state <= lfsr_next(random_state);
 
     wire [11:0] px1=p_x[11:0], py1=p_y[11:0], px2=p_x[23:12], py2=p_y[23:12];
     wire hit_p1 = can_pickup[0] && (px1 < {2'b0,crate_x}+12'd32) &&
@@ -83,7 +89,7 @@ module weapon_system (
     always_ff @(posedge clk) begin
         if (reset) begin
             weapon_p1<=W_PULSE; weapon_p2<=W_PULSE; ammo_p1<=0; ammo_p2<=0;
-            cooldown1<=0; cooldown2<=0; random_state<=16'h1ACE;
+            cooldown1<=0; cooldown2<=0;
             crate_timer<=0; crate_delay<=10'd227; ground_timer<=0; crate_floor<=0;
             spawn_pending<=0; crate_slot<=0; crate_visible<=0; crate_falling<=0;
             crate_x<=0; crate_y<=0; crate_type<=W_RAPID;
@@ -91,7 +97,6 @@ module weapon_system (
             if (respawn[0]) begin weapon_p1<=W_PULSE; ammo_p1<=0; cooldown1<=0; end
             if (respawn[1]) begin weapon_p2<=W_PULSE; ammo_p2<=0; cooldown2<=0; end
             if (tick && running) begin
-                random_state <= lfsr_next(random_state);
                 if (!respawn[0]) begin
                     if (fire[0]) begin
                         cooldown1<=gap1_eff-1'b1;
@@ -115,8 +120,8 @@ module weapon_system (
                         crate_x<=crate_spawn_x; crate_floor<=crate_floor_y; crate_y<=10'd20;
                         crate_visible<=1; crate_falling<=1; spawn_pending<=0; ground_timer<=0;
                     end else if (crate_timer+1'b1>=crate_delay) begin
-                        crate_slot<=slot_from_random(random_state[2:0]);
-                        crate_type<=weapon_from_random(random_state[5:3],weapon_p1,weapon_p2);
+                        crate_slot<=pick_of_six(random_state[7:0]);
+                        crate_type<=weapon_from_random(random_state[15:8],weapon_p1,weapon_p2);
                         spawn_pending<=1; crate_timer<=0;
                     end else crate_timer<=crate_timer+1'b1;
                 end else if (hit_p1 || hit_p2 || (!crate_falling && ground_timer>=419)) begin

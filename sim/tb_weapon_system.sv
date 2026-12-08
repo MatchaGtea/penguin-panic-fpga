@@ -19,6 +19,10 @@ module tb_weapon_system;
     integer i, guard, shots;
     reg [2:0] expected_weapon;
     reg [5:0] starting_ammo;
+    reg [5:0] slot_seen, type_seen;
+    reg paused_visible, paused_falling;
+    reg [9:0] paused_y;
+    integer crates;
     initial begin
         repeat(2) @(negedge clk); reset=0;
         free_slots=6'b001001; want_fire=2'b01;
@@ -64,11 +68,31 @@ module tb_weapon_system;
         respawn=2'b01; frame(); respawn=0;
         if (weapon_id[2:0]!=0 || ammo[5:0]!=0) $fatal(1,"respawn did not reset P1 weapon");
 
+        // Unclaimed crates expire; collect 24 of them and check the random choices vary:
+        // slots 0..5 must all be reachable, weapons must come from RAPID..SHOTGUN only.
+        running=1; can_pickup=0; want_fire=0; slot_seen=0; type_seen=0; crates=0; guard=0;
+        while (crates<24 && guard<60000) begin
+            frame(); guard=guard+1;
+            if (crate_visible && crate_falling && crate_y==20) begin
+                if (crate_slot>5 || crate_type==0 || crate_type>6)
+                    $fatal(1,"crate picked an invalid slot %0d or weapon %0d",crate_slot,crate_type);
+                slot_seen[crate_slot]=1'b1; type_seen[crate_type-1]=1'b1;
+                crates=crates+1;
+            end
+        end
+        if (crates<24) $fatal(1,"only %0d crates spawned in %0d frames",crates,guard);
+        if (slot_seen==0 || (slot_seen & (slot_seen-1))==0 || $countones(slot_seen)<4)
+            $fatal(1,"crate slots not varied enough: %b",slot_seen);
+        if ($countones(type_seen)<4) $fatal(1,"crate weapons not varied enough: %b",type_seen);
+
         // No clocked state changes while paused, and fire is disabled.
+        // A crate may still be on screen here, so compare its state before and after.
         running=0; want_fire=2'b11; free_slots=6'b001001; #1;
         if (fire!=0) $fatal(1,"fire asserted while match paused");
+        paused_visible=crate_visible; paused_falling=crate_falling; paused_y=crate_y;
         tick=1; repeat(20) @(posedge clk); tick=0;
-        if (crate_visible || crate_falling) $fatal(1,"paused crate state changed unexpectedly");
+        if (crate_visible!==paused_visible || crate_falling!==paused_falling || crate_y!==paused_y)
+            $fatal(1,"paused crate state changed unexpectedly");
         $display("PASS tb_weapon_system"); $finish;
     end
 endmodule
