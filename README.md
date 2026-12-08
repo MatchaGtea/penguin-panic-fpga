@@ -57,6 +57,8 @@ all pictures together take about 2.5 Mb of data (71 of the FPGA's 135 block RAMs
 
 ## Build and run on the board
 
+Team status, setup from `git clone`, and next steps (Thai): `docs/team_handoff.md`.
+
 Needs Vivado with Artix-7 support (Windows or Linux), from the repository root:
 
 ```bash
