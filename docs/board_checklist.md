@@ -22,7 +22,9 @@ Changes since the last board session:
 
 Next steps:
 
-1. Program `kbd_test.bit`: the screen should show a solid colour that changes with the keys.
+1. Program `kbd_test.bit`. The monitor must not say "No signal". The screen starts **black** (no
+   key code yet), which already means the VGA sync works. Press A: the screen turns red; other keys
+   give other colours.
 2. Program `arena_top.bit` and work through "Integrated game".
 3. Compare the monitor with the simulated pictures in `docs/screens.md`. Those pictures prove the
    drawing logic, not the VGA signal itself.
@@ -37,12 +39,13 @@ Next steps:
 
 ## Keyboard diagnostic
 
-- [ ] Build and program `build/kbd_test/kbd_test.bit` with `scripts/build_kbd_test.tcl`.
-- [ ] VGA sync is stable and the diagnostic screen does not flicker.
-- [ ] Test each key alone: A, D, W, S, Left Shift, Left Ctrl, arrows, Right Shift, Right Ctrl, Esc and P.
-- [ ] LED[11:0] tracks held keys and returns low after release; LED[15:12] changes with the scan code.
-- [ ] Test simultaneous P1/P2 inputs (left/right, jump, shoot/dash: six held keys).
-- [ ] Record any missing key combination; suggest moving affected bindings to Ctrl/Shift for lead review.
+- [x] Build and program `build/kbd_test/kbd_test.bit` with `scripts/build_kbd_test.tcl` (2026-12-08).
+- [ ] VGA sync is stable: black screen without "No signal", colour after a key press, no flicker.
+- [x] Test each key alone: A, D, W, S, Left Shift, Left Ctrl, arrows, Right Shift, Right Ctrl, Esc and P.
+- [x] LED[11:0] tracks held keys and returns low after release; LED[15:12] changes with the scan code.
+- [x] Left/Right Shift and Left/Right Ctrl held together light LED4, LED5, LED10, LED11 (2026-12-08).
+- [ ] Worst case for two players: hold D, W, S and Right, Up, Down (six normal keys, the USB limit)
+      plus all four Shift/Ctrl keys; all ten LEDs must stay on. Record any combination that drops.
 - [ ] Save a clear photograph of LEDs and display in `docs/images/`.
 
 ## Integrated game
