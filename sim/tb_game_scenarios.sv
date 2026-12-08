@@ -16,6 +16,8 @@ module tb_game_scenarios;
     task automatic skip_frame;
         begin
             @(negedge dut.pixel_clock);
+            // Fast-forward through vertical blank for simulation speed. This deliberately
+            // writes the timing counters hierarchically; update this helper if VGA timing changes.
             dut.timing.v = 10'd479;
             dut.timing.h = 10'd797;
             repeat (8) @(negedge dut.pixel_clock);
