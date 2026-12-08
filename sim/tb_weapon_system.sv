@@ -1,0 +1,74 @@
+module tb_weapon_system;
+    logic clk=0, reset=1, tick=0, running=1;
+    logic [23:0] p_x=0, p_y=0;
+    logic [1:0] can_pickup=0, respawn=0, want_fire=0;
+    logic [5:0] free_slots=0;
+    logic [9:0] crate_spawn_x=10'd120, crate_floor_y=10'd50;
+    wire [2:0] crate_slot, crate_type;
+    wire [1:0] fire;
+    wire [5:0] weapon_id;
+    wire [11:0] ammo;
+    wire crate_visible, crate_falling;
+    wire [9:0] crate_x, crate_y;
+    weapon_system dut (.*);
+    always #5 clk=~clk;
+
+    task automatic frame;
+        begin @(negedge clk); tick=1; @(posedge clk); #1; tick=0; @(negedge clk); end
+    endtask
+    integer i, guard, shots;
+    reg [2:0] expected_weapon;
+    reg [5:0] starting_ammo;
+    initial begin
+        repeat(2) @(negedge clk); reset=0;
+        free_slots=6'b001001; want_fire=2'b01;
+        #1; if (fire!==2'b01) $fatal(1,"Pulse fire/slot gating incorrect: %b",fire);
+        frame(); if (ammo!==0 || weapon_id!==0) $fatal(1,"Pulse should have unlimited ammo");
+        if (fire[0]) $fatal(1,"cooldown did not block immediate refire");
+        want_fire=0; repeat(12) frame();
+        want_fire=1; #1; if (!fire[0]) $fatal(1,"Pulse cooldown did not expire");
+        want_fire=0;
+
+        // Paused frames do not advance the initial crate timer.
+        running=0; tick=1; repeat(240) @(posedge clk); tick=0;
+        if (crate_visible) $fatal(1,"crate timer advanced while paused");
+        running=1;
+        guard=13; // 13 running frames were used by the Pulse cooldown checks above.
+        while (!crate_visible && guard<235) begin frame(); guard=guard+1; end
+        if (!crate_visible) $fatal(1,"first crate did not spawn after its delay");
+        if (guard!=228) $fatal(1,"first crate timing was %0d frames, expected 228",guard);
+        if (!crate_falling || crate_y!=20 || crate_x!=crate_spawn_x)
+            $fatal(1,"crate initial state/coordinates incorrect");
+        expected_weapon=crate_type;
+        can_pickup=2'b11;
+        p_x={2{ {2'b00,crate_x} }};
+        p_y={2{ {2'b00,crate_y} }};
+        frame();
+        if (crate_visible) $fatal(1,"crate did not disappear after pickup");
+        if (weapon_id[2:0]!==expected_weapon || weapon_id[5:3]!==0)
+            $fatal(1,"simultaneous pickup should award P1 only");
+        starting_ammo=ammo[5:0];
+        if (starting_ammo==0) $fatal(1,"crate weapon did not receive finite ammo");
+
+        // Fire every round in the picked-up weapon; the last round returns to Pulse.
+        can_pickup=0; want_fire=1; free_slots=6'b001111;
+        shots=0; guard=0;
+        while (weapon_id[2:0]!=0 && guard<2000) begin
+            if (fire[0]) begin frame(); shots=shots+1; end
+            else frame();
+            guard=guard+1;
+        end
+        if (weapon_id[2:0]!=0 || ammo[5:0]!=0 || shots==0 || shots>starting_ammo)
+            $fatal(1,"empty ammo did not return to Pulse (weapon=%0d shots=%0d start=%0d ammo=%0d guard=%0d)",weapon_id[2:0],shots,starting_ammo,ammo[5:0],guard);
+        want_fire=0;
+        respawn=2'b01; frame(); respawn=0;
+        if (weapon_id[2:0]!=0 || ammo[5:0]!=0) $fatal(1,"respawn did not reset P1 weapon");
+
+        // No clocked state changes while paused, and fire is disabled.
+        running=0; want_fire=2'b11; free_slots=6'b001001; #1;
+        if (fire!=0) $fatal(1,"fire asserted while match paused");
+        tick=1; repeat(20) @(posedge clk); tick=0;
+        if (crate_visible || crate_falling) $fatal(1,"paused crate state changed unexpectedly");
+        $display("PASS tb_weapon_system"); $finish;
+    end
+endmodule
