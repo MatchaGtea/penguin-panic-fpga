@@ -6,10 +6,12 @@ module tb_game_scenarios;
     reg ps2_clk = 1, ps2_data = 1;
     wire [3:0] VGA_R, VGA_G, VGA_B;
     wire VGA_HS, VGA_VS;
+    wire [15:0] LED;
     integer frames = 0;
 
     arena_top dut (.CLK100MHZ(CLK100MHZ), .SW(1'b0), .PS2_CLK(ps2_clk), .PS2_DATA(ps2_data),
-                   .VGA_R(VGA_R), .VGA_G(VGA_G), .VGA_B(VGA_B), .VGA_HS(VGA_HS), .VGA_VS(VGA_VS));
+                   .VGA_R(VGA_R), .VGA_G(VGA_G), .VGA_B(VGA_B), .VGA_HS(VGA_HS), .VGA_VS(VGA_VS),
+                   .LED(LED));
     always #5 CLK100MHZ = !CLK100MHZ;
     `include "../sim/ps2_keyboard.svh"
 
@@ -50,6 +52,7 @@ module tb_game_scenarios;
         // 4 values x 36 frames; guard so a stuck countdown fails instead of hanging.
         while (dut.screen == SCR_COUNTDOWN && frames < 400) skip_frame();
         require(dut.screen == SCR_BATTLE, "countdown ends in battle");
+        require(LED[15:13] == SCR_BATTLE && LED[12], "LEDs show the battle screen and running clock");
 
         // Confirm two-controller simultaneous key decoding through the actual top.
         ps2_press(9'h023); // P1 right

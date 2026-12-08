@@ -2,7 +2,7 @@
 // Frame: start(0), 8 data bits LSB first, odd parity, stop(1).
 // Data is sampled on the falling edge of the (filtered) PS/2 clock.
 module keyboard_rx (
-    input  wire        clk,         // 25 MHz
+    input  wire        clk,         // 25.2 MHz
     input  wire        reset,
     input  wire        ps2_clk,
     input  wire        ps2_data,

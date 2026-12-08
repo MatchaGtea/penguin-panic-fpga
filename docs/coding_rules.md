@@ -6,7 +6,7 @@
 - port ของโมดูลที่ถูกต่อใน `arena_top.sv` / `arena_game.sv` ล็อกแล้ว
 
 ## วงจร
-- clock เดียว: `pixel_clock` 25 MHz ห้ามสร้าง clock ใหม่ ใช้ enable (`tick`) แทน
+- clock เดียว: `pixel_clock` 25.2 MHz ห้ามสร้าง clock ใหม่ ใช้ enable (`tick`) แทน
 - `always_ff @(posedge clk)` + `<=` สำหรับ register · `always_comb` + `=` สำหรับ combinational
 - `always_comb` ต้องกำหนดค่าให้ครบทุกเส้นทาง (ไม่มี latch)
 - สัญญาณจากนอกชิปต้องผ่าน synchronizer 2 ชั้น

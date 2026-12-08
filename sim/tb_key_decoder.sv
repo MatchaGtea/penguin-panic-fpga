@@ -35,7 +35,8 @@ module tb_key_decoder;
         // order must match the bit order in key_decoder
         code[0] = 9'h01C; code[1] = 9'h023; code[2] = 9'h01D; code[3] = 9'h01B;
         code[4] = 9'h012; code[5] = 9'h014; code[6] = 9'h16B; code[7] = 9'h174;
-        code[8] = 9'h175; code[9] = 9'h172; code[10] = 9'h059; code[11] = 9'h114;
+        // Right Shift as the Nexys A7 USB bridge sends it (E0 59, seen on the board 2026-12-09).
+        code[8] = 9'h175; code[9] = 9'h172; code[10] = 9'h159; code[11] = 9'h114;
         repeat (5) @(negedge clk);
         reset = 0;
 
@@ -73,6 +74,21 @@ module tb_key_decoder;
         ps2_release(9'h112);
         if (held !== 12'b110000_110000) $fatal(1, "fake shift released Left Shift");
         for (int k = 0; k < 2; k++) begin ps2_release(code[4 + k]); ps2_release(code[10 + k]); end
+        end_frame;
+
+        // A standard keyboard sends Right Shift without E0: that works too.
+        ps2_press(9'h059);
+        if (held !== 12'b010000_000000) $fatal(1, "plain 59 Right Shift: %b", held);
+        ps2_release(9'h059);
+        end_frame;
+
+        // Pause/Break (E1 14 77 E1 F0 14 F0 77) must not look like Left Ctrl.
+        ps2_byte(8'hE1); ps2_byte(8'h14); ps2_byte(8'h77); ps2_byte(8'hE1);
+        ps2_byte(8'hF0); ps2_byte(8'h14); ps2_byte(8'hF0); ps2_byte(8'h77);
+        expect_keys(12'b0, 12'b0, "Pause/Break key ignored");
+        ps2_press(code[0]);
+        expect_keys(12'b1, 12'b1, "keys work after Pause/Break");
+        ps2_release(code[0]);
         end_frame;
 
         ps2_press(9'h076);

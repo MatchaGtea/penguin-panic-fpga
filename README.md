@@ -27,6 +27,10 @@ SW0 up clears the match.
 
 Needs Python 3 and [Icarus Verilog](https://steveicarus.github.io/iverilog/) (tested with 13.0; older versions untested)
 (`brew install icarus-verilog`, or the Windows installer from https://bleyer.org/icarus/).
+If Windows Defender blocks that installer (it did on one of our machines), install [MSYS2](https://www.msys2.org/)
+and run `pacman -S mingw-w64-ucrt-x86_64-iverilog` in its terminal, then in PowerShell:
+`$env:IVERILOG_DIR='C:\msys64\ucrt64\bin'; $env:PATH="$env:PATH;C:\msys64\ucrt64\bin"`
+(add the folder at the end of PATH, so MSYS2's own Python does not replace yours).
 
 ```bash
 python3 sim/run.py all
@@ -66,7 +70,14 @@ vivado -mode batch -nojournal -nolog -source scripts/program.tcl -tclargs build/
 ```
 
 The keyboard test top (`scripts/build_kbd_test.tcl` → `build/kbd_test/kbd_test.bit`) shows held keys on
-the LEDs. Board status and test steps: `docs/board_checklist.md`. Expected screens: `docs/screens.md`.
+the LEDs and the last four keyboard bytes in hex on the 7-segment display. The game shows its state on the LEDs too, so it can be checked without a monitor:
+
+| LEDs | Meaning |
+|---|---|
+| LD0–LD11 | held keys (P1 A D W S LShift LCtrl, P2 Left Right Up Down RShift RCtrl) |
+| LD12 | running (clock locked, out of reset) |
+| LD13–LD15 | screen number, LD13 lowest bit: 0 title, 1 map vote, 2 character select, 3 countdown, 4 battle, 5 pause, 6 result |
+ Board status and test steps: `docs/board_checklist.md`. Expected screens: `docs/screens.md`.
 
 To work in the Vivado window instead (schematic, device view, timing):
 

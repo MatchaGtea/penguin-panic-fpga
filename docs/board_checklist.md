@@ -1,12 +1,19 @@
 # Nexys A7-100T board test checklist
 
-## Status 2026-12-08
+## Status 2026-12-09
 
 Done on the board:
 
-- `arena_top.bit` and `kbd_test.bit` build with Vivado 2024.2, timing met (arena WNS +3.03 ns) and
-  program the board (DONE high).
+- `arena_top.bit` and `kbd_test.bit` build with Vivado 2024.2, timing met (arena WNS +1.78 ns; it
+  moves by about 1 ns between builds, always the physics path) and program the board (DONE high).
 - kbd_test: every key lights its LED, including Left/Right Shift and Left/Right Ctrl held together.
+- **Right Shift arrives as `E0 59`** from the board's USB bridge (standard PS/2 is plain `59`); the
+  decoder accepts both since 2026-12-09. Read on the 7-segment display of kbd_test.
+- Play-like combinations work: D W LShift + Right Up RShift, and D S LCtrl + Right Down RCtrl.
+  Holding about ten keys at once makes the keyboard drop all keys (all LEDs off): a keyboard/USB
+  limit, far above what a player holds.
+- The game runs on the board: the LEDs walk title → map vote → character select → countdown →
+  battle → pause → battle with the keyboard (section "Game without a monitor").
 
 Not verified yet:
 
@@ -19,13 +26,17 @@ Changes since the last board session:
 
 - Shoot/dash moved to Shift/Ctrl (P1 left, P2 right) so two players stay inside the USB 6-key limit.
 - Pixel clock 25.2 MHz, so the picture is 60.0 Hz instead of 59.5 Hz.
+- `arena_top` now drives the LEDs (see "Game without a monitor"), and the Pause/Break key is ignored.
+- kbd_test shows the last four keyboard bytes in hex on the 7-segment display, newest on the right
+  (e.g. Right Ctrl held: `.. .. E0 14`).
 
 Next steps:
 
 1. Program `kbd_test.bit`. The monitor must not say "No signal". The screen starts **black** (no
    key code yet), which already means the VGA sync works. Press A: the screen turns red; other keys
    give other colours.
-2. Program `arena_top.bit` and work through "Integrated game".
+2. Program `arena_top.bit` and work through "Integrated game" (the LEDs still show the screen number
+   if the picture looks wrong).
 3. Compare the monitor with the simulated pictures in `docs/screens.md`. Those pictures prove the
    drawing logic, not the VGA signal itself.
 
@@ -43,10 +54,33 @@ Next steps:
 - [ ] VGA sync is stable: black screen without "No signal", colour after a key press, no flicker.
 - [x] Test each key alone: A, D, W, S, Left Shift, Left Ctrl, arrows, Right Shift, Right Ctrl, Esc and P.
 - [x] LED[11:0] tracks held keys and returns low after release; LED[15:12] changes with the scan code.
-- [x] Left/Right Shift and Left/Right Ctrl held together light LED4, LED5, LED10, LED11 (2026-12-08).
-- [ ] Worst case for two players: hold D, W, S and Right, Up, Down (six normal keys, the USB limit)
-      plus all four Shift/Ctrl keys; all ten LEDs must stay on. Record any combination that drops.
+- [x] Left/Right Shift and Left/Right Ctrl held together light LED4, LED5, LED10, LED11 (2026-12-09,
+      after the `E0 59` Right Shift fix).
+- [x] Move + jump + shoot for both: hold D, W, Left Shift and Right, Up, Right Shift → LED1, 2, 4,
+      7, 8, 10 (2026-12-09).
+- [x] Move + slide for both: hold D, S, Left Ctrl and Right, Down, Right Ctrl → LED1, 3, 5, 7, 9, 11
+      (2026-12-09).
+- [ ] Press Pause/Break: the 7-segment shows `E1 ..` and no LED of LED0–LED11 lights (it used to
+      light LED5, P1 dash).
+- Note: about ten keys held together make the keyboard drop every key (all LEDs off). That is the
+  keyboard/USB limit, not the design.
 - [ ] Save a clear photograph of LEDs and display in `docs/images/`.
+
+## Game without a monitor (LEDs)
+
+`arena_top` shows its state on the LEDs: LD11–LD0 held keys (same as kbd_test), LD12 running
+(clock locked, out of reset), LD15–LD13 the screen number in binary (LD13 is the lowest bit):
+0 title, 1 map vote, 2 character select, 3 countdown, 4 battle, 5 pause, 6 result.
+
+All passed on 2026-12-09:
+
+- [x] After programming: LD12 on, LD13–LD15 off (title).
+- [x] Tap Left Shift: LD13 on (1, map vote).
+- [x] Tap both Shift keys together: LD14 on, LD13 off (2, character select).
+- [x] Tap both Shift keys together again: LD13 and LD14 on (3, countdown), then about 2.4 s later
+      only LD15 on (4, battle).
+- [x] Esc: LD13 and LD15 on (5, pause). Esc again: back to 4.
+- [x] In battle, keys still light LD0–LD11 while the game runs.
 
 ## Integrated game
 

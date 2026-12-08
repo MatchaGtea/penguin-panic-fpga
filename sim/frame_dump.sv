@@ -7,10 +7,12 @@ module frame_dump;
     reg ps2_clk = 1, ps2_data = 1;
     wire [3:0] VGA_R, VGA_G, VGA_B;
     wire VGA_HS, VGA_VS;
+    wire [15:0] LED;
 
     arena_top dut (
         .CLK100MHZ(CLK100MHZ), .SW(1'b0), .PS2_CLK(ps2_clk), .PS2_DATA(ps2_data),
-        .VGA_R(VGA_R), .VGA_G(VGA_G), .VGA_B(VGA_B), .VGA_HS(VGA_HS), .VGA_VS(VGA_VS)
+        .VGA_R(VGA_R), .VGA_G(VGA_G), .VGA_B(VGA_B), .VGA_HS(VGA_HS), .VGA_VS(VGA_VS),
+        .LED(LED)
     );
     always #5 CLK100MHZ = !CLK100MHZ;
 
@@ -57,6 +59,8 @@ module frame_dump;
                 ps2_release(key);
             end
         end
+        // +WAIT=n frames between taps and holds, e.g. jump first, then act in the air.
+        if ($value$plusargs("WAIT=%d", count)) repeat (count) skip_frame;
         for (int n = 0; n < 16; n++) begin
             $sformat(pattern, "HOLD%0d=%%h", n);
             if ($value$plusargs(pattern, code)) ps2_press(code[8:0]);

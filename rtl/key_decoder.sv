@@ -24,6 +24,7 @@ module key_decoder (
     logic break_seen;      // F0 : next code is a key release
     logic extended_seen;   // E0 : next code is an extended key (arrows)
     logic [1:0] pause_held;
+    logic [2:0] skip;      // bytes left of the Pause/Break sequence
 
     // 0..11 = player keys, 12 = Esc, 13 = P, 15 = not used
     logic [3:0] key;
@@ -39,7 +40,7 @@ module key_decoder (
             9'h174: key = 4'd7;   // Right arrow
             9'h175: key = 4'd8;   // Up arrow
             9'h172: key = 4'd9;   // Down arrow
-            9'h059: key = 4'd10;  // Right Shift
+            9'h059, 9'h159: key = 4'd10;  // Right Shift: the Nexys A7 USB bridge sends E0 59
             9'h114: key = 4'd11;  // Right Ctrl
             9'h076: key = 4'd12;  // Esc
             9'h04D: key = 4'd13;  // P
@@ -51,6 +52,7 @@ module key_decoder (
         if (reset) begin
             break_seen <= 1'b0;
             extended_seen <= 1'b0;
+            skip <= '0;
             held <= '0;
             pressed <= '0;
             pause_held <= '0;
@@ -62,7 +64,13 @@ module key_decoder (
                 pause_pressed <= 1'b0;
             end
             if (scan_valid) begin
-                if (scan_code == 8'hF0) begin
+                // Pause/Break sends E1 14 77 E1 F0 14 F0 77 and nothing on release.
+                // Skip it, or its 14 would read as Left Ctrl (P1 dash).
+                if (skip != 0) begin
+                    skip <= skip - 1'b1;
+                end else if (scan_code == 8'hE1) begin
+                    skip <= 3'd7;
+                end else if (scan_code == 8'hF0) begin
                     break_seen <= 1'b1;
                 end else if (scan_code == 8'hE0) begin
                     extended_seen <= 1'b1;

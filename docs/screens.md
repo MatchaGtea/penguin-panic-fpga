@@ -35,9 +35,13 @@ Notes:
 | 12 Shoot (both Shift) | ![](screens/12-shoot.png) | | `--map 0 --frames 12 --hold LSHIFT,RSHIFT` |
 | 13 Belly slide (S + Left Ctrl) | ![](screens/13-slide.png) | | `--map 0 --frames 4 --hold S,LCTRL` |
 | 14 Snowball, Agile (S + Left Shift) | ![](screens/14-snowball-agile.png) | | `--map 0 --classes 0,0 --frames 8 --hold S,LSHIFT` |
-| 15 Jump, High Jumper | ![](screens/15-jump-high-jumper.png) | | `--map 0 --classes 2,2 --frames 20 --tap W --hold W` |
-| 16 Pause | ![](screens/16-pause.png) | ![](design/reference/flow-07-paused.png) | `--screen 5` (forced) |
-| 17 Result | ![](screens/17-result.png) | ![](design/reference/flow-08-result.png) | `--screen 6` (forced, sample lives) |
+| 15 Gale flap and glide, High Jumper (W again, hold) | ![](screens/15-gale-glide-high-jumper.png) | | `--map 0 --classes 2,2 --tap W --wait 6 --hold W --frames 10` |
+| 16 Slam, Heavy (S + Left Ctrl in the air) | ![](screens/16-slam-heavy.png) | | `--map 0 --classes 1,1 --tap W --wait 8 --hold S,LCTRL --frames 1` |
+| 17 Pause | ![](screens/17-pause.png) | ![](design/reference/flow-07-paused.png) | `--screen 5` (forced) |
+| 18 Result | ![](screens/18-result.png) | ![](design/reference/flow-08-result.png) | `--screen 6` (forced, sample lives) |
 
-Not captured: the Heavy slam. `frame` starts taps and holds in the same frame, so the penguin is still
-on the ground and slides instead; test the slam on the board (jump, then S + Left Ctrl in the air).
+`--wait N` waits N frames between the taps and the holds, so a move can start in the air.
+
+Without a monitor, the game LEDs show the same screens as numbers: LD15–LD13 = screen (0 title,
+1 map vote, 2 character select, 3 countdown, 4 battle, 5 pause, 6 result), LD12 = running,
+LD11–LD0 = held keys. See `docs/board_checklist.md`.
