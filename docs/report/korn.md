@@ -12,7 +12,7 @@ The integrated top-level bench sends six simultaneous keyboard keys through the 
 
 ## Findings and limitations
 
-At this revision `screen_fsm.sv` is explicitly marked as a stub. It begins in Battle after reset and does not implement title, map vote, class selection, countdown or result navigation. Therefore the current integrated scenario bench checks the stub's keyboard and pause behavior and reports the full menu flow as pending merge. This finding belongs to the `screen_fsm.sv` owner; it was not modified as part of this verification work.
+The integrated scenario bench first drove the original `screen_fsm.sv` stub, which started in Battle after reset. After the real `screen_fsm` merged, the bench was updated to walk Title, Map Vote, Character Select and Countdown through the PS/2 keyboard path before testing six simultaneous keys and pause/resume. The Result menu and Rematch are covered by `tb_screen_fsm`, not by this bench.
 
 The Nexys A7 board and Windows/Vivado session were not available here, so keyboard electrical behavior, real monitor timing, USB six-key rollover and the board checklist remain pending hardware verification.
 

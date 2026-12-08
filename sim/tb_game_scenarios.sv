@@ -1,4 +1,4 @@
-// Smoke scenarios through arena_top; merged menu and crate flows are noted below. Owner: Korn.
+// Scenarios through arena_top: menu flow to battle, simultaneous keys, pause. Owner: Korn.
 `timescale 1ns / 1ps
 module tb_game_scenarios;
     import penguin_pkg::*;
@@ -35,8 +35,21 @@ module tb_game_scenarios;
         $dumpvars(0, tb_game_scenarios);
         repeat (20) @(posedge dut.pixel_clock);
         skip_frame(); skip_frame(); skip_frame();
-        // Current integration uses the screen_fsm stub: it starts directly in Battle,
-        // but the following injected pause edge is an explicit issue check below.
+        // Walk the real menu flow through the keyboard path: Title -> Map Vote ->
+        // Character Select -> Countdown -> Battle.
+        require(dut.screen == SCR_TITLE, "power-up starts on the title screen");
+        ps2_press(9'h021); skip_frame(); ps2_release(9'h021); skip_frame(); // P1 shoot
+        require(dut.screen == SCR_MAP_VOTE, "title confirm opens the map vote");
+        // Both players confirm in the same frame, then the class screen needs the same.
+        ps2_press(9'h021); ps2_press(9'h054); skip_frame();
+        ps2_release(9'h021); ps2_release(9'h054); skip_frame();
+        require(dut.screen == SCR_CHAR_SELECT, "both map votes open class select");
+        ps2_press(9'h021); ps2_press(9'h054); skip_frame();
+        ps2_release(9'h021); ps2_release(9'h054); skip_frame();
+        require(dut.screen == SCR_COUNTDOWN, "both class picks start the countdown");
+        // 4 values x 36 frames; guard so a stuck countdown fails instead of hanging.
+        while (dut.screen == SCR_COUNTDOWN && frames < 400) skip_frame();
+        require(dut.screen == SCR_BATTLE, "countdown ends in battle");
 
         // Confirm two-controller simultaneous key decoding through the actual top.
         ps2_press(9'h023); // P1 right
@@ -62,7 +75,7 @@ module tb_game_scenarios;
         if (!fd) $fatal(1, "cannot create scenario evidence file");
         $fwrite(fd, "PASS top-level input smoke test; frames=%0d screen=%0d held=%h\n", frames, dut.screen, dut.keys_held);
         $fclose(fd);
-        $display("PASS: arena_top keyboard smoke scenarios; menu flow pending screen_fsm merge");
+        $display("PASS: arena_top keyboard smoke scenarios; menu flow Title to Battle");
         $finish;
     end
 endmodule

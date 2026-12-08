@@ -9,7 +9,7 @@ Run simulations from the repository root with `python3 sim/run.py all`. “Actua
 | PS/2 short clock glitch | Simulation, `tb_keyboard_rx` | No scan byte generated | PASS | `sim/tb_keyboard_rx.sv` |
 | PS/2 incomplete-frame recovery | Simulation, `tb_keyboard_rx` | Valid byte accepted after >2 ms idle | PASS | `sim/tb_keyboard_rx.sv` |
 | Key mapping, taps, repeat, pause, six simultaneous keys | Simulation, `tb_key_decoder` | Correct held/pressed behavior | PASS | `sim/tb_key_decoder.sv` |
-| Full-top keyboard and pause smoke scenarios | Simulation, `tb_game_scenarios` | Six keys reach decoded state; pause/resume works after reaching battle | PASS on current stub; rerun after FSM merge | `build/tb_game_scenarios.vcd` (generated locally) |
+| Full-top keyboard and pause smoke scenarios | Simulation, `tb_game_scenarios` | Keyboard walks Title to Battle, six keys reach decoded state, pause/resume works | PASS | `build/tb_game_scenarios.vcd` (generated locally) |
 | VGA visible area and sync timing | Simulation, `tb_vga_timing` | 640×480 visible, 800×525 total; HS low at h=656..751, VS low at v=490..491 | PASS | `sim/tb_vga_timing.sv` |
 | Maps, platforms, spawns, class routes | Simulation | Existing checks pass | PASS | `sim/tb_arena_maps.sv` |
 | Game mechanics and match lifecycle | Simulation, `tb_game` | Movement, classes, weapons, knockback, lives and rematch pass | PASS | `sim/tb_game.sv` |
