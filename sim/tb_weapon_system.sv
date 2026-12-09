@@ -1,5 +1,5 @@
 module tb_weapon_system;
-    logic clk=0, reset=1, tick=0, running=1;
+    logic clk=0, reset=1, tick=0, running=1, crate_rush=0;
     logic [23:0] p_x=0, p_y=0;
     logic [1:0] can_pickup=0, respawn=0, want_fire=0;
     logic [5:0] free_slots=0;

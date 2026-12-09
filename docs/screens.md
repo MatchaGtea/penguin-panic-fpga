@@ -39,8 +39,14 @@ Notes:
 | 16 Slam, Heavy (S + Left Ctrl in the air) | ![](screens/16-slam-heavy.png) | | `--map 0 --classes 1,1 --tap W --wait 8 --hold S,LCTRL --frames 1` |
 | 17 Pause | ![](screens/17-pause.png) | ![](design/reference/flow-07-paused.png) | `--screen 5` (forced) |
 | 18 Result | ![](screens/18-result.png) | ![](design/reference/flow-08-result.png) | `--screen 6 --classes 0,1 --winner 1` (forced P1 win) |
+| 19 Sudden death banner (both on the last life) | ![](screens/19-sudden-death.png) | | `--map 1 --classes 1,2 --frames 60 --banner 3` |
+| 20 Low Gravity banner (polar surprise) | ![](screens/20-low-gravity.png) | | `--map 0 --classes 0,1 --frames 60 --banner 4` |
 
 `--wait N` waits N frames between the taps and the holds, so a move can start in the air.
+`--banner N` forces a battle banner (1/2 ring-out, 3 sudden death, 4 low gravity).
+
+Snow falls on Shipwreck and Stone Floe (not inside the Ice Cavern), so battle pictures there show
+white dots that move from frame to frame.
 
 Without a monitor, the game LEDs show the same screens as numbers: LD15–LD13 = screen (0 title,
 1 map vote, 2 character select, 3 countdown, 4 battle, 5 pause, 6 result), LD12 = running,

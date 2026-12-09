@@ -15,7 +15,7 @@ module screen_fsm (
     output wire [1:0]  countdown,
     output wire [1:0]  cursor_p1, cursor_p2,
     output wire [1:0]  ready,
-    output wire [1:0]  result_cursor,
+    output wire [1:0]  result_cursor,   // result choice, or PAUSE_* on the pause screen
     output logic       resolve_map,
     output logic       resolve_class
 );
@@ -117,14 +117,42 @@ module screen_fsm (
                     end else frame_count <= frame_count + 1'b1;
                 end
                 SCR_BATTLE: begin
-                    if (pause_pressed) screen <= SCR_PAUSE;
+                    if (pause_pressed) begin
+                        screen <= SCR_PAUSE;
+                        result_choice <= PAUSE_RESUME;
+                    end
                     else if (match_over) begin
                         screen <= SCR_RESULT;
                         result_choice <= RES_REMATCH;
                         result_guard <= 0;
                     end
                 end
-                SCR_PAUSE: if (pause_pressed) screen <= SCR_BATTLE;
+                SCR_PAUSE: begin
+                    // Esc/P resumes; W/S or Up/Down pick, Shift confirms.
+                    if (pause_pressed) screen <= SCR_BATTLE;
+                    else begin
+                        if (keys_pressed[K_UP] || keys_pressed[6+K_UP])
+                            result_choice <= result_choice - 2'd1;
+                        else if (keys_pressed[K_DOWN] || keys_pressed[6+K_DOWN])
+                            result_choice <= result_choice + 2'd1;
+                        if (keys_pressed[K_SHOOT] || keys_pressed[6+K_SHOOT]) begin
+                            case (result_choice)
+                                PAUSE_RESUME: screen <= SCR_BATTLE;
+                                PAUSE_RESTART: begin
+                                    screen <= SCR_COUNTDOWN;
+                                    count_value <= 3;
+                                    frame_count <= 0;
+                                    new_match <= 1'b1;
+                                end
+                                PAUSE_MAP: begin
+                                    screen <= SCR_MAP_VOTE;
+                                    ready_bits <= 0;
+                                end
+                                default: screen <= SCR_TITLE;
+                            endcase
+                        end
+                    end
+                end
                 SCR_RESULT: begin
                     if (result_guard < 30) result_guard <= result_guard + 1'b1;
                     else begin

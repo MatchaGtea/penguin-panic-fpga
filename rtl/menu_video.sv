@@ -8,7 +8,8 @@ module menu_video (
     input  wire [1:0]  countdown,
     input  wire [1:0]  cursor_p1, cursor_p2,
     input  wire [1:0]  ready,
-    input  wire [1:0]  result_cursor,
+    input  wire [1:0]  result_cursor,   // also the pause cursor (PAUSE_*)
+    input  wire [2:0]  banner,          // BAN_*, drawn over the battle
     input  wire [1:0]  map_id,
     input  wire [1:0]  class_p1, class_p2,
     input  wire [1:0]  winner,
@@ -91,6 +92,8 @@ module menu_video (
     endfunction
 
     logic [5:0] title_frames = 6'd0;
+    logic [2:0] blink_frames = 3'd0;        // ring-out banner flash
+    always_ff @(posedge clk) if (tick) blink_frames <= blink_frames + 3'd1;
     always_ff @(posedge clk) begin
         if (tick)
             title_frames <= screen == SCR_TITLE ? title_frames + 6'd1 : 6'd0;
@@ -135,6 +138,18 @@ module menu_video (
     wire [11:0] player_color = result_right_player ? CORAL : CYAN;
     wire [11:0] result_team = winner == WIN_P1 ? CYAN : winner == WIN_P2 ? CORAL : GOLD;
     wire [7:0] lives_digit = "0" + {6'b0, result_lives};
+
+    // Pause menu: four buttons, 18 high, every 23 rows from y = 82.
+    wire [1:0] pause_row = y < 9'd103 ? 2'd0 : y < 9'd126 ? 2'd1 : y < 9'd149 ? 2'd2 : 2'd3;
+    wire [8:0] pause_top = pause_row == 2'd0 ? 9'd82 : pause_row == 2'd1 ? 9'd105 :
+                           pause_row == 2'd2 ? 9'd128 : 9'd151;
+    wire pause_sel = pause_row == result_cursor;
+
+    // Battle banners: one title line, plus a second line for the alerts.
+    wire banner_alert = banner == BAN_SUDDEN || banner == BAN_LOW_GRAVITY;
+    wire [11:0] banner_color = banner == BAN_RING_OUT_P1 ? CYAN :
+                               banner == BAN_RING_OUT_P2 ? CORAL :
+                               banner == BAN_SUDDEN ? 12'hf45 : 12'h8fb;
     wire [7:0] count_digit = "0" + {6'b0, countdown};
 
     // Retain only one win pose per class and team in a compact Result ROM.
@@ -356,19 +371,53 @@ module menu_video (
                     text_run = centered(9'd160, 9'd140, 2'd0, 5'd10, "GET READY!", CYAN);
                 end
             end
+            SCR_BATTLE: begin
+                if ((banner == BAN_RING_OUT_P1 || banner == BAN_RING_OUT_P2) &&
+                    y >= 9'd46 && y < 9'd70) begin
+                    // Full-width strip, team-coloured edges, large flashing text.
+                    base_on = 1'b1;
+                    base_color = y < 9'd48 || y >= 9'd68 ? banner_color : DARK;
+                    text_run = centered(9'd160, 9'd50, 2'd1, 5'd12,
+                                        banner == BAN_RING_OUT_P1 ? "P1 RING-OUT!" : "P2 RING-OUT!",
+                                        blink_frames[2] ? WHITE : banner_color);
+                end else if (banner_alert &&
+                    in_rect(x, y, 9'd72, 9'd44, 9'd176, banner_alert ? 9'd28 : 9'd17)) begin
+                    base_on = 1'b1;
+                    base_color = panel(x, y, 9'd72, 9'd44, 9'd176, banner_alert ? 9'd28 : 9'd17,
+                                       banner_color, PANEL);
+                    if (y < 9'd58) begin
+                        case (banner)
+                            BAN_RING_OUT_P1: text_run = centered(9'd160, 9'd49, 2'd0, 5'd12, "P1 RING-OUT!", CYAN);
+                            BAN_RING_OUT_P2: text_run = centered(9'd160, 9'd49, 2'd0, 5'd12, "P2 RING-OUT!", CORAL);
+                            BAN_SUDDEN:      text_run = centered(9'd160, 9'd49, 2'd0, 5'd16, "! SUDDEN DEATH !", banner_color);
+                            default:         text_run = centered(9'd160, 9'd49, 2'd0, 5'd15, "! LOW GRAVITY !", banner_color);
+                        endcase
+                    end else if (banner == BAN_SUDDEN) begin
+                        text_run = centered(9'd160, 9'd60, 2'd0, 5'd18, "100% KB  CRATES X2", WHITE);
+                    end else begin
+                        text_run = centered(9'd160, 9'd60, 2'd0, 5'd17, "AURORA: HALF PULL", WHITE);
+                    end
+                end
+            end
             SCR_PAUSE: begin
                 base_on = h[0] ^ v[0];
                 base_color = 12'h000;
-                if (in_rect(x, y, 9'd78, 9'd80, 9'd164, 9'd83)) begin
+                if (in_rect(x, y, 9'd78, 9'd50, 9'd164, 9'd140)) begin
                     base_on = 1'b1;
-                    base_color = panel(x, y, 9'd78, 9'd80, 9'd164, 9'd83, CYAN, PANEL);
-                    if (y < 9'd111) begin
-                        text_run = centered(9'd160, 9'd91, 2'd1, 5'd6, "PAUSED", WHITE);
-                    end else if (in_rect(x, y, 9'd94, 9'd117, 9'd132, 9'd20)) begin
-                        base_color = panel(x, y, 9'd94, 9'd117, 9'd132, 9'd20, WHITE, CYAN);
-                        text_run = centered(9'd160, 9'd123, 2'd0, 5'd6, "RESUME", PANEL);
-                    end else if (y >= 9'd141) begin
-                        text_run = centered(9'd160, 9'd145, 2'd0, 5'd8, "ESC OR P", ICE);
+                    base_color = panel(x, y, 9'd78, 9'd50, 9'd164, 9'd140, CYAN, PANEL);
+                    if (y < 9'd78) begin
+                        text_run = centered(9'd160, 9'd58, 2'd1, 5'd6, "PAUSED", WHITE);
+                    end else if (in_rect(x, y, 9'd94, pause_top, 9'd132, 9'd18)) begin
+                        base_color = panel(x, y, 9'd94, pause_top, 9'd132, 9'd18,
+                                           pause_sel ? WHITE : EDGE, pause_sel ? CYAN : INSET);
+                        case (pause_row)
+                            PAUSE_RESUME:  text_run = centered(9'd160, pause_top + 9'd5, 2'd0, 5'd6, "RESUME", pause_sel ? PANEL : WHITE);
+                            PAUSE_RESTART: text_run = centered(9'd160, pause_top + 9'd5, 2'd0, 5'd7, "RESTART", pause_sel ? PANEL : WHITE);
+                            PAUSE_MAP:     text_run = centered(9'd160, pause_top + 9'd5, 2'd0, 5'd10, "MAP SELECT", pause_sel ? PANEL : WHITE);
+                            default:       text_run = centered(9'd160, pause_top + 9'd5, 2'd0, 5'd5, "TITLE", pause_sel ? PANEL : WHITE);
+                        endcase
+                    end else if (y >= 9'd174) begin
+                        text_run = centered(9'd160, 9'd177, 2'd0, 5'd18, "W/S PICK  SHIFT OK", ICE);
                     end
                 end
             end

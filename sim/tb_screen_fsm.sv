@@ -71,6 +71,17 @@ module tb_screen_fsm;
         expect_screen(SCR_PAUSE,"pause enters paused screen");
         pause_pressed=1; step_tick(); pause_pressed=0;
         expect_screen(SCR_BATTLE,"pause resumes battle");
+        // Pause menu: Resume / Restart / Map select / Title.
+        pause_pressed=1; step_tick(); pause_pressed=0;
+        if (result_cursor!=PAUSE_RESUME) $fatal(1,"pause menu does not start on Resume");
+        press(6+K_UP); if (result_cursor!=PAUSE_TITLE) $fatal(1,"pause cursor does not wrap up to Title");
+        press(K_DOWN); press(K_DOWN); if (result_cursor!=PAUSE_RESTART) $fatal(1,"pause cursor does not move down");
+        press(K_SHOOT); expect_screen(SCR_COUNTDOWN,"pause Restart starts a new countdown");
+        if (!new_match) $fatal(1,"pause Restart did not pulse new_match");
+        for (i=0;i<4*36;i=i+1) step_tick();
+        expect_screen(SCR_BATTLE,"countdown after Restart reaches battle");
+        pause_pressed=1; step_tick(); pause_pressed=0;
+        press(K_SHOOT); expect_screen(SCR_BATTLE,"pause Resume with Shift returns to battle");
         match_over=1; step_tick(); match_over=0;
         expect_screen(SCR_RESULT,"match over enters result");
         press(K_SHOOT); expect_screen(SCR_RESULT,"result ignores input during guard");

@@ -1,6 +1,7 @@
 // Handles firing, ammunition, randomized weapon crates, and pickups.
 module weapon_system (
     input wire clk, input wire reset, input wire tick, input wire running,
+    input wire crate_rush,              // sudden death: the next crate comes twice as fast
     input wire [23:0] p_x, p_y,
     input wire [1:0] can_pickup, respawn, want_fire,
     input wire [5:0] free_slots,
@@ -119,11 +120,11 @@ module weapon_system (
                     if (spawn_pending) begin
                         crate_x<=crate_spawn_x; crate_floor<=crate_floor_y; crate_y<=10'd20;
                         crate_visible<=1; crate_falling<=1; spawn_pending<=0; ground_timer<=0;
-                    end else if (crate_timer+1'b1>=crate_delay) begin
+                    end else if (crate_timer+{9'd0,crate_rush}+1'b1>=crate_delay) begin
                         crate_slot<=pick_of_six(random_state[7:0]);
                         crate_type<=weapon_from_random(random_state[15:8],weapon_p1,weapon_p2);
                         spawn_pending<=1; crate_timer<=0;
-                    end else crate_timer<=crate_timer+1'b1;
+                    end else crate_timer<=crate_timer+{9'd0,crate_rush}+1'b1;
                 end else if (hit_p1 || hit_p2 || (!crate_falling && ground_timer>=419)) begin
                     // A player can collect a crate while it is still falling.
                     if (hit_p1) begin weapon_p1<=crate_type; ammo_p1<=crate_capacity; end
