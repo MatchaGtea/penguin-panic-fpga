@@ -16,7 +16,7 @@ Notes:
 
 - These prove the drawing logic, not the VGA signal itself (cable, monitor timing).
 - Menu screens marked *forced* are drawn by forcing the screen after the battle has started, so their
-  numbers are sample data: the countdown shows "GO!", the result shows full lives. That is not a bug.
+  numbers are sample data: the countdown shows "GO!". The result uses `--winner 1` so it shows a finished match.
 - Penguins and HUD are still placeholders where the team has not finished them.
 
 | # | Simulation | Design reference | Options |
@@ -38,7 +38,7 @@ Notes:
 | 15 Gale flap and glide, High Jumper (W again, hold) | ![](screens/15-gale-glide-high-jumper.png) | | `--map 0 --classes 2,2 --tap W --wait 6 --hold W --frames 10` |
 | 16 Slam, Heavy (S + Left Ctrl in the air) | ![](screens/16-slam-heavy.png) | | `--map 0 --classes 1,1 --tap W --wait 8 --hold S,LCTRL --frames 1` |
 | 17 Pause | ![](screens/17-pause.png) | ![](design/reference/flow-07-paused.png) | `--screen 5` (forced) |
-| 18 Result | ![](screens/18-result.png) | ![](design/reference/flow-08-result.png) | `--screen 6` (forced, sample lives) |
+| 18 Result | ![](screens/18-result.png) | ![](design/reference/flow-08-result.png) | `--screen 6 --classes 0,1 --winner 1` (forced P1 win) |
 
 `--wait N` waits N frames between the taps and the holds, so a move can start in the air.
 

@@ -314,10 +314,10 @@ module menu_video (
                     base_color = tile_team;
                 end else if (y >= 9'd199 && y < 9'd215) begin
                     text_run = centered(9'd160, 9'd199, 2'd1, 5'd16, "CHARACTER SELECT", CYAN);
-                end else if (y >= 9'd222) begin
-                    text_run = centered(9'd160, y < 9'd231 ? 9'd222 : 9'd231, 2'd0,
-                                        y < 9'd231 ? 5'd20 : 5'd14,
-                                        y < 9'd231 ? "A/D OR < > TO SELECT" : "SHIFT TO READY", ICE);
+                end else if (y >= 9'd219) begin
+                    // One row per team, like the map vote, so nothing touches the bottom edge.
+                    text_run = x < 9'd160 ? line(9'd12, 9'd223, 2'd0, 5'd12, "P1 A/D+SHIFT", CYAN) :
+                                            line(9'd212, 9'd223, 2'd0, 5'd12, "P2 < >+SHIFT", CORAL);
                 end else if (x >= 9'd110 && x < 9'd210) begin
                     if (y < 9'd25)
                         text_run = centered(9'd160, 9'd6, 2'd1, 5'd2, "VS", ICE);
@@ -342,13 +342,18 @@ module menu_video (
                 end
             end
             SCR_COUNTDOWN: begin
+                // Dark plate so the small label reads over any map.
+                if (in_rect(x, y, 9'd112, 9'd137, 9'd96, 9'd14)) begin
+                    base_on = 1'b1;
+                    base_color = panel(x, y, 9'd112, 9'd137, 9'd96, 9'd14, CYAN, PANEL);
+                end
                 if (y < 9'd139) begin
                     if (countdown == 2'd0)
                         text_run = centered(9'd160, 9'd72, 2'd3, 5'd3, "GO!", CYAN);
                     else
                         text_run = centered(9'd160, 9'd72, 2'd3, 5'd1, count_digit, GOLD);
                 end else begin
-                    text_run = centered(9'd160, 9'd140, 2'd0, 5'd10, "GET READY!", WHITE);
+                    text_run = centered(9'd160, 9'd140, 2'd0, 5'd10, "GET READY!", CYAN);
                 end
             end
             SCR_PAUSE: begin

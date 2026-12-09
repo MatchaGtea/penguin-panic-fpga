@@ -109,8 +109,9 @@ module hud_video (
                 panel_color = team;
             else if (edge_x >= 9'd26 && edge_x < 9'd58 && y >= 9'd227 && y < 9'd232)
                 panel_color = bar_filled ? team : EMPTY;
-        end else if (edge_x >= 9'd66 && edge_x < 9'd88 && y >= 9'd213 && y < 9'd236) begin
-            if (edge_x == 9'd66 || edge_x == 9'd87 || y == 9'd213 || y == 9'd235)
+        end else if (edge_x >= 9'd66 && edge_x < 9'd98 && y >= 9'd213 && y < 9'd236) begin
+            // As wide as the DASH label above it, clear of the weapon panel.
+            if (edge_x == 9'd66 || edge_x == 9'd97 || y == 9'd213 || y == 9'd235)
                 panel_color = dash_ready ? team : DASH_IDLE;
             else if (dash_ready)
                 panel_color = is_p2 ? 12'h521 : 12'h145;
@@ -157,16 +158,16 @@ module hud_video (
                 else if (pct_tens != "0") message = {"KB ", pct_tens, pct_ones, "%"};
                 else                      message = {"KB ", pct_ones, "%"};
             end
-        end else if (y >= 9'd205 && y < 9'd213) begin
+        end else if (y >= 9'd204 && y < 9'd212) begin
             message = "DASH";
             length = 4'd4;
-            text_left = is_p2 ? 9'd227 : 9'd61;
-            text_top = 9'd205;
+            text_left = is_p2 ? 9'd222 : 9'd66;
+            text_top = 9'd204;
             text_color = team;
         end else if (y >= 9'd221 && y < 9'd229 && edge_x >= 9'd66) begin
             message = is_p2 ? "<" : ">";
             length = 4'd1;
-            text_left = is_p2 ? 9'd239 : 9'd73;
+            text_left = is_p2 ? 9'd234 : 9'd78;
             text_top = 9'd221;
             text_color = dash_ready ? team : DASH_IDLE;
         end else if (y >= 9'd226 && y < 9'd234) begin

@@ -12,6 +12,7 @@
         --map 1            force the map (0 Shipwreck, 1 Stone Floe, 2 Ice Cavern)
         --screen 0         force the screen (0 Title ... 6 Result), for menu design
         --classes 0,2      force the two classes
+        --winner 1         force a finished match for the Result screen (1 P1, 2 P2)
         --platforms        draw the collision surfaces over the picture
         --out build/x.png  output file
     python3 sim/run.py screens             every screen in SCREENS -> docs/screens/*.png
@@ -57,7 +58,7 @@ SCREENS = [
     ("15-gale-glide-high-jumper", "--map 0 --classes 2,2 --tap W --wait 6 --hold W --frames 10"),
     ("16-slam-heavy", "--map 0 --classes 1,1 --tap W --wait 8 --hold S,LCTRL --frames 1"),
     ("17-pause", "--screen 5"),
-    ("18-result", "--screen 6"),
+    ("18-result", "--screen 6 --classes 0,1 --winner 1"),
 ]
 
 
@@ -113,7 +114,7 @@ def run_testbench(name):
 
 def frame(args):
     options = {"--frames": "30", "--hold": "", "--tap": "", "--wait": None, "--map": None,
-               "--screen": None, "--classes": None, "--out": "build/frame.png"}
+               "--screen": None, "--classes": None, "--winner": None, "--out": "build/frame.png"}
     defines = []
     while args:
         key = args.pop(0)
@@ -145,6 +146,8 @@ def frame(args):
         plus.append(f"+MAP={int(options['--map'])}")
     if options["--screen"] is not None:
         plus.append(f"+SCREEN={int(options['--screen'])}")
+    if options["--winner"] is not None:
+        plus.append(f"+WINNER={int(options['--winner'])}")
     if options["--classes"] is not None:
         one, two = options["--classes"].split(",")
         plus += [f"+CLASS1={int(one)}", f"+CLASS2={int(two)}"]

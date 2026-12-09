@@ -68,6 +68,11 @@ module frame_dump;
 
         for (count = 0; count < frames; count = count + 1) skip_frame;
         if ($value$plusargs("SCREEN=%d", forced)) force dut.screen = forced[2:0];
+        // +WINNER=1 or 2: a finished match for the Result screen (winner 2 lives, loser 0).
+        if ($value$plusargs("WINNER=%d", forced)) begin
+            force dut.winner = forced[1:0];
+            force dut.p_lives = forced == 2 ? 4'b1000 : 4'b0010;
+        end
 
         // Draw one full frame. Pixel (x, y) reaches the pins 3 clocks later.
         @(negedge dut.pixel_clock);
