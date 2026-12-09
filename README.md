@@ -20,8 +20,9 @@ Three lives each, three maps, three penguin classes.
 | Snowball (Agile) | S + Left Shift | Down + Right Shift |
 | Gale flap and glide (High Jumper) | W again, hold | Up again, hold |
 | Pause | Esc or P | |
+| Pause menu (Resume / Restart / Map select / Title) | W S or Up Down, Shift to choose | |
 
-SW0 up clears the match.
+SW0 up clears the match. SW1 up mutes the sound (headphones or a powered speaker on the mono audio jack).
 
 ## Simulate (macOS / Windows / Linux)
 

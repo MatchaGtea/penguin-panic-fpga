@@ -94,6 +94,11 @@ All passed on 2026-12-09:
 - [ ] Finish a match; confirm winner/result screen.
 - [ ] Rematch with the same map/classes; choose again; return to title.
 - [ ] Toggle SW0 and confirm match reset behavior.
+- [ ] Sound on the audio jack: menu blips, countdown beeps, shots, hits, ring-out whistle, result fanfare. SW1 up mutes.
+- [ ] Pause menu: W/S moves, Shift picks Resume / Restart / Map select / Title; Esc still resumes.
+- [ ] Hitstop and shake: a heavy hit or a ring-out freezes the game for a moment and shakes the view.
+- [ ] Banners: "P1/P2 RING-OUT!", "! SUDDEN DEATH !" when both are on the last life (KB 100 %, crates sooner), "! LOW GRAVITY !" about 20 s into a match (jumps float for 8 s).
+- [ ] Snow falls on Shipwreck and Stone Floe, not in the Ice Cavern.
 - [ ] Capture report images for menu, battle HUD, class ability, pause and result in `docs/images/`.
 
 ## Session record

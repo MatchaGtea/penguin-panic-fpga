@@ -39,7 +39,13 @@ module arena_game (
     output wire signed [11:0] floe_x,
     // result
     output wire         match_over,
-    output wire [1:0]   winner
+    output wire [1:0]   winner,
+    // match_events: sudden death, surprises, hitstop, shake, banners, sound
+    output wire         sudden,
+    output wire         low_gravity,
+    output wire [3:0]   shake,
+    output wire [2:0]   banner,
+    output wire [3:0]   sound_events    // {alert, ring-out, heavy hit, hit}
 );
     import penguin_pkg::*;
 
@@ -48,8 +54,19 @@ module arena_game (
     assign winner = !match_over ? WIN_NONE :
                     (p_lives == 0) ? WIN_DRAW :
                     (p_lives[1:0] == 0) ? WIN_P2 : WIN_P1;
-    assign running = play_enable && !match_over;
+    // Hitstop holds every game block (physics, bullets, weapons, camera).
+    wire live = play_enable && !match_over;
+    wire freeze;
+    assign running = live && !freeze;
     wire update = tick && running;
+
+    match_events events (
+        .clk(clk), .clear(clear), .tick(tick), .live(live),
+        .p_lives(p_lives), .p_percent(p_percent), .freeze(freeze),
+        .low_gravity(low_gravity), .sudden(sudden), .shake(shake), .banner(banner),
+        .ev_hit(sound_events[0]), .ev_heavy(sound_events[1]),
+        .ev_ring_out(sound_events[2]), .ev_alert(sound_events[3])
+    );
 
     wire [1:0] ring_out, snowball, slot_free, face_next, vulnerable;
     wire [1:0] flap_now, slam_now, slide_live, slide_can_push, slide_connected, floe_pushed;
@@ -81,14 +98,16 @@ module arena_game (
             .pellets(), .capacity()
         );
         wire [10:0] recoil_scaled = (recoil * kb_scale) >> 4;
+        // Low Gravity Aurora: half the pull (the browser game uses 0.52).
+        wire [3:0] gravity_now = low_gravity ? gravity >> 1 : gravity;
 
         player_physics body (
             .clk(clk), .clear(clear), .update(update), .is_p2(IS_P2),
             .held(keys_held[i*6 +: 6]), .pressed(keys_pressed[i*6 +: 6]),
             .class_id(class_id), .walk_max(walk_max), .jump_vel(jump_vel),
-            .air_jump_vel(air_jump_vel), .gravity(gravity), .max_fall(max_fall),
+            .air_jump_vel(air_jump_vel), .gravity(gravity_now), .max_fall(max_fall),
             .glide_fall(glide_fall), .kb_scale(kb_scale), .dash_cooldown(dash_cooldown),
-            .plat_valid(plat_valid), .plat_drop(plat_drop),
+            .sudden(sudden), .plat_valid(plat_valid), .plat_drop(plat_drop),
             .plat_x0(plat_x0), .plat_x1(plat_x1), .plat_y(plat_y),
             .spawn_x($signed(spawn_x[i*12 +: 12])), .spawn_y($signed(spawn_y[i*12 +: 12])),
             .kill_left(kill_left), .kill_right(kill_right), .kill_bottom(kill_bottom),

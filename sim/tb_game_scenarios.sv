@@ -9,7 +9,7 @@ module tb_game_scenarios;
     wire [15:0] LED;
     integer frames = 0;
 
-    arena_top dut (.CLK100MHZ(CLK100MHZ), .SW(1'b0), .PS2_CLK(ps2_clk), .PS2_DATA(ps2_data),
+    arena_top dut (.CLK100MHZ(CLK100MHZ), .SW(2'b00), .PS2_CLK(ps2_clk), .PS2_DATA(ps2_data),
                    .VGA_R(VGA_R), .VGA_G(VGA_G), .VGA_B(VGA_B), .VGA_HS(VGA_HS), .VGA_VS(VGA_VS),
                    .LED(LED));
     always #5 CLK100MHZ = !CLK100MHZ;

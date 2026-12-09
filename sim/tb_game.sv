@@ -304,7 +304,14 @@ module tb_game;
         place(1, 720, 100, 0); frame;
         check(LIVES(1) == 2 && LIVES(0) == 3 && PCT(1) == 0 && X(1) == 400,
               "falling out costs one life and resets the percentage");
+        frame;
+        check(!running, "a ring-out holds the match for a moment (hitstop)");
+        frames(6);
+        check(running, "the match goes on after the hitstop");
+        dut.player[0].body.lives = 1;
         dut.player[1].body.lives = 1;
+        frames(8);      // dropping lives by hand also looks like a ring-out: wait out its hitstop
+        check(PCT(0) >= 100 && PCT(1) >= 100, "sudden death: both on the last life start at 100%");
         place(1, 400, 520, 0); frame;
         check(match_over && winner == WIN_P1 && !running, "last life lost: P1 wins");
         earlier = X(0);

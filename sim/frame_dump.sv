@@ -10,7 +10,7 @@ module frame_dump;
     wire [15:0] LED;
 
     arena_top dut (
-        .CLK100MHZ(CLK100MHZ), .SW(1'b0), .PS2_CLK(ps2_clk), .PS2_DATA(ps2_data),
+        .CLK100MHZ(CLK100MHZ), .SW(2'b00), .PS2_CLK(ps2_clk), .PS2_DATA(ps2_data),
         .VGA_R(VGA_R), .VGA_G(VGA_G), .VGA_B(VGA_B), .VGA_HS(VGA_HS), .VGA_VS(VGA_VS),
         .LED(LED)
     );
@@ -68,6 +68,8 @@ module frame_dump;
 
         for (count = 0; count < frames; count = count + 1) skip_frame;
         if ($value$plusargs("SCREEN=%d", forced)) force dut.screen = forced[2:0];
+        // +BANNER=n: show a battle banner (penguin_pkg BAN_*), for the gallery.
+        if ($value$plusargs("BANNER=%d", forced)) force dut.banner = forced[2:0];
         // +WINNER=1 or 2: a finished match for the Result screen (winner 2 lives, loser 0).
         if ($value$plusargs("WINNER=%d", forced)) begin
             force dut.winner = forced[1:0];

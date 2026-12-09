@@ -33,6 +33,15 @@ package penguin_pkg;
     localparam logic [1:0] RES_REMATCH = 2'd0, RES_CHOOSE_AGAIN = 2'd1,
                            RES_TITLE = 2'd2;
 
+    // ---- Pause menu cursor (shares the result_cursor port) -----------------
+    localparam logic [1:0] PAUSE_RESUME = 2'd0, PAUSE_RESTART = 2'd1,
+                           PAUSE_MAP = 2'd2, PAUSE_TITLE = 2'd3;
+
+    // ---- Battle banners (match_events -> menu_video) -----------------------
+    localparam logic [2:0] BAN_NONE = 3'd0, BAN_RING_OUT_P1 = 3'd1,
+                           BAN_RING_OUT_P2 = 3'd2, BAN_SUDDEN = 3'd3,
+                           BAN_LOW_GRAVITY = 3'd4;
+
     // ---- Maps and classes -------------------------------------------------
     localparam logic [1:0] MAP_SHIPWRECK = 2'd0, MAP_STONE_FLOE = 2'd1,
                            MAP_ICE_CAVERN = 2'd2;
