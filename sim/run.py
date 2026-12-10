@@ -16,6 +16,8 @@
         --classes 0,2      force the two classes
         --winner 1         force a finished match for the Result screen (1 P1, 2 P2)
         --banner 3         force a battle banner (1/2 ring-out, 3 sudden death, 4 low gravity)
+        --event 0          start a polar surprise (0 orca, 1 blizzard, 2 golden fish, 3 cracking ice, 4 low gravity)
+        --evwait 85        frames between the surprise and the picture
         --platforms        draw the collision surfaces over the picture
         --out build/x.png  output file
     python3 sim/run.py screens             every screen in SCREENS -> docs/screens/*.png
@@ -44,6 +46,13 @@ KEYS = {
 # Gallery for docs/screens.md: (file name, frame options).
 # Classes: 0 Agile, 1 Heavy, 2 High Jumper. Maps: 0 Shipwreck, 1 Stone Floe, 2 Ice Cavern.
 SCREENS = [
+    ("23-orca-warning", "--map 1 --classes 0,1 --frames 40 --event 0 --evwait 30"),
+    ("24-orca-leap", "--map 0 --classes 0,1 --frames 40 --event 0 --evwait 85"),
+    ("25-blizzard", "--map 1 --classes 0,1 --frames 40 --event 1 --evwait 60"),
+    ("26-golden-fish", "--map 2 --classes 0,1 --frames 40 --event 2 --evwait 70"),
+    ("27-cracking-ice", "--map 1 --classes 0,1 --frames 40 --event 3 --evwait 40"),
+    ("28-ice-broken", "--map 1 --classes 0,1 --frames 40 --event 3 --evwait 110"),
+    ("29-ring-out", "--map 0 --classes 0,1 --frames 60 --banner 1"),
     ("01-title", "--screen 0"),
     ("02-map-vote", "--screen 1"),
     ("03-char-select", "--screen 2"),
@@ -121,7 +130,8 @@ def run_testbench(name):
 
 def frame(args):
     options = {"--frames": "30", "--hold": "", "--tap": "", "--wait": None, "--map": None,
-               "--screen": None, "--page": None, "--cursor": None, "--classes": None, "--winner": None, "--banner": None, "--out": "build/frame.png"}
+               "--screen": None, "--page": None, "--cursor": None, "--classes": None, "--winner": None, "--banner": None,
+               "--event": None, "--evwait": None, "--out": "build/frame.png"}
     defines = []
     while args:
         key = args.pop(0)
@@ -157,6 +167,10 @@ def frame(args):
         plus.append(f"+CURSOR={int(options['--page']) - 1}")
     if options["--cursor"] is not None:
         plus.append(f"+CURSOR={int(options['--cursor'])}")
+    if options["--event"] is not None:
+        plus.append(f"+EVENT={int(options['--event'])}")
+    if options["--evwait"] is not None:
+        plus.append(f"+EVWAIT={int(options['--evwait'])}")
     if options["--banner"] is not None:
         plus.append(f"+BANNER={int(options['--banner'])}")
     if options["--winner"] is not None:

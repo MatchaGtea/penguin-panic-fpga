@@ -67,6 +67,15 @@ module frame_dump;
         end
 
         for (count = 0; count < frames; count = count + 1) skip_frame;
+        // +EVENT=n: start polar surprise n (penguin_pkg EV_*), then wait +EVWAIT frames.
+        if ($value$plusargs("EVENT=%d", forced)) begin
+            force dut.game.events.next_event = forced[2:0];
+            force dut.game.events.event_now = 1'b1;
+            skip_frame;
+            force dut.game.events.event_now = 1'b0;
+            release dut.game.events.next_event;
+            if ($value$plusargs("EVWAIT=%d", count)) repeat (count) skip_frame;
+        end
         if ($value$plusargs("SCREEN=%d", forced)) force dut.screen = forced[2:0];
         // +CURSOR=n: the shared menu cursor (title item, or the How to Play page: 0 = 1/2, 1 = 2/2).
         if ($value$plusargs("CURSOR=%d", forced)) force dut.result_cursor = forced[1:0];
