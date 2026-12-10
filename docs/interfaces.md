@@ -91,9 +91,14 @@ module weapon_system (
     output wire        crate_visible,
     output wire        crate_falling,
     output wire [9:0]  crate_x, crate_y,
-    output wire [2:0]  crate_type
+    output wire [2:0]  crate_type,
+    output logic       crate_golden,    // (10 ธ.ค.) กล่องบนจอเป็นกล่องทอง
+    output wire  [1:0] overcharge       // (10 ธ.ค.) 8 วินาทีหลังเก็บกล่องทอง: ยิงเร็ว 2 เท่า, แรงกระแทก 1.375 เท่า
 );
 ```
+
+เพิ่ม 10 ธ.ค. (lead): `input crate_rush` (sudden death: กล่องมาเร็ว 2 เท่า),
+`input golden_crate` (พัลส์ 1 เฟรม: Golden Fish ปล่อยกล่องทองทันที ถ้ามีกล่องบนจออยู่แล้วกล่องนั้นกลายเป็นทอง)
 
 ### `weapon_table`
 
@@ -458,3 +463,22 @@ module font_rom (
     output logic [7:0] bits     // bits[7] = leftmost pixel
 );
 ```
+
+## Polar surprises และ game feel (lead, 10 ธ.ค.)
+
+ทุกบล็อกเปลี่ยนค่าเฉพาะตอน `update` (= `tick && running`) และส่งออกจาก register จึงไม่อยู่บนเส้นทาง timing ของฟิสิกส์
+
+| โมดูล | หน้าที่ | สัญญาณสำคัญ |
+|---|---|---|
+| `match_events` | Sudden Death, ตัวสุ่ม surprise (เริ่ม 10.5 วิ แล้วทุก 12–16 วิ ไม่ซ้ำตัวล่าสุด), Low Gravity 8 วิ, Blizzard 7 วิ, hitstop, จอสั่น, ป้าย, เสียง | `freeze`, `low_gravity`, `blizzard[1:0]` = {ไปทางซ้าย, กำลังพัด}, `ev_start[4:0]` (บิต `EV_*` ค้างจนเฟรมที่เกมเดินถัดไป), `banner[3:0]` (`BAN_*`), `shake[3:0]`, `random[7:0]` |
+| `crack_ice` | Cracking Ice: สุ่ม platform ที่ลอดได้ สั่น 96 เฟรม แตก 270 เฟรม แล้วกลับมา | `broken[11:0]` (ส่งเข้าฟิสิกส์เป็น `plat_valid & ~broken` ผ่าน register), `index[3:0]`, `state[1:0]` 0 ปกติ 1 กำลังร้าว 2 แตก |
+| `orca_event` | Orca Ambush: เตือน 63 เฟรม แล้ววาฬกระโดดข้ามช่องกลาง (x 660) จากทะเล (y 612) โดนคน = kb 203, lift 93, +25 %, stun 20 ครั้งเดียวต่อการกระโดด | `warning`, `leaping`, `orca_x/y` (จุดกลาง, world px), `moving_left`, `hit[1:0]`, `hit_right[1:0]` |
+| `orca_art` | รูปวาฬ 2 เฟรม 56 x 32 จาก `mem/orca.mem` (1 clock latency เหมือน `prop_art`) | |
+| `snow_overlay` | หิมะตก 2 ชั้น จากตำแหน่งพิกเซลและตัวนับเฟรม (ไม่ใช้หน่วยความจำ), เอียงตาม Blizzard | `snow_on`, `color` (2 clock latency) |
+| `sound_fx` | เสียง 1 เสียง square/noise ออกช่อง mono (`AUD_PWM` open drain, `AUD_SD`), SW1 ปิดเสียง | |
+
+`arena_game` รวมแรงที่จะกระทบผู้เล่นในเฟรมถัดไป (`push_*`) จาก `combat_rules` × 1.375 ถ้าคู่แข่ง overcharge หรือแรงของวาฬ
+แล้วส่งเข้า `player_physics` (`imp_*`) พอร์ตใหม่ของ `player_physics`: `sudden` (ดัน % ขึ้นเป็นอย่างน้อย 100), `blizzard[1:0]` (เลื่อนตำแหน่ง 8/16 px ต่อเฟรมกลางอากาศ, 5/16 บนพื้น)
+
+`arena_video` พอร์ตใหม่: `crate_golden`, `overcharge` (กระสุนสีทอง), `crack_index`, `crack_state`, `orca_warning`, `orca_leaping`, `orca_left`, `orca_x`, `orca_y`
+`menu_video`: `banner[3:0]` วาดป้ายกลางบนระหว่าง battle, หน้า pause 4 ปุ่มใช้ `result_cursor` (`PAUSE_*`)

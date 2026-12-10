@@ -6,9 +6,8 @@ and one USB keyboard. CPE222 Digital Electronics and Logic Design final project.
 Knock your rival off the ice. Each hit raises their percentage; the higher it is, the farther they fly.
 Three lives each, three maps, three penguin classes.
 
-> **Status:** the core runs in simulation. It has **not** been built with Vivado or tested on the board yet.
-> The three stage backgrounds are in. Penguin sprites, HUD, menus, two of the three platform layouts
-> and weapon crates are placeholders while the team works on them.
+> **Status (10 December 2026):** the full game builds with Vivado 2024.2, meets timing (WNS +2.6 ns,
+> 62 % of LUTs, 94 of 135 block RAMs) and runs on the board.
 
 ## Controls
 
@@ -21,8 +20,24 @@ Three lives each, three maps, three penguin classes.
 | Gale flap and glide (High Jumper) | W again, hold | Up again, hold |
 | Pause | Esc or P | |
 | Pause menu (Resume / Restart / Map select / Title) | W S or Up Down, Shift to choose | |
+| Title menu (Play / How to Play) | W S or Up Down, Shift to choose | |
+| How to Play pages | A D or Left Right; Shift or Esc goes back | |
 
 SW0 up clears the match. SW1 up mutes the sound (headphones or a powered speaker on the mono audio jack).
+
+## Polar surprises
+
+About 10 seconds into a battle, then every 12 to 16 seconds, one of these happens (never the same one twice in a row):
+
+| Surprise | What it does |
+|---|---|
+| Orca Ambush | after a warning fin, an orca leaps across the centre gap; a hit adds 25 % and knocks you away |
+| Blizzard Gust | wind pushes both penguins left or right for 7 seconds |
+| Golden Fish | a gold crate drops; its owner fires twice as fast with stronger hits for 8 seconds |
+| Cracking Ice | one platform cracks, breaks, then comes back |
+| Low Gravity | jumps float for 8 seconds |
+
+When both players are on their last life, Sudden Death starts: both are at 100 % or more and crates come twice as often.
 
 ## Simulate (macOS / Windows / Linux)
 
@@ -79,7 +94,7 @@ the LEDs and the last four keyboard bytes in hex on the 7-segment display. The g
 |---|---|
 | LD0–LD11 | held keys (P1 A D W S LShift LCtrl, P2 Left Right Up Down RShift RCtrl) |
 | LD12 | running (clock locked, out of reset) |
-| LD13–LD15 | screen number, LD13 lowest bit: 0 title, 1 map vote, 2 character select, 3 countdown, 4 battle, 5 pause, 6 result |
+| LD13–LD15 | screen number, LD13 lowest bit: 0 title, 1 map vote, 2 character select, 3 countdown, 4 battle, 5 pause, 6 result, 7 how to play |
  Board status and test steps: `docs/board_checklist.md`. Expected screens: `docs/screens.md`.
 
 To work in the Vivado window instead (schematic, device view, timing):
