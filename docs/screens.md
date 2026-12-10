@@ -21,7 +21,7 @@ Notes:
 
 | # | Simulation | Design reference | Options |
 |---|---|---|---|
-| 1 Title | ![](screens/01-title.png) | ![](design/reference/flow-01-title.png) | `--screen 0` |
+| 1 Title (PLAY / HOW TO PLAY) | ![](screens/01-title.png) | ![](design/reference/flow-01-title.png) | `--screen 0` (add `--cursor 1` to highlight HOW TO PLAY) |
 | 2 Map vote | ![](screens/02-map-vote.png) | ![](design/reference/flow-03-mapvote.png) | `--screen 1` (forced) |
 | 3 Character select | ![](screens/03-char-select.png) | ![](design/reference/flow-04-charselect.png) | `--screen 2` (forced) |
 | 4 Countdown | ![](screens/04-countdown.png) | ![](design/reference/flow-05-countdown.png) | `--screen 3` (forced, shows GO!) |
@@ -41,13 +41,16 @@ Notes:
 | 18 Result | ![](screens/18-result.png) | ![](design/reference/flow-08-result.png) | `--screen 6 --classes 0,1 --winner 1` (forced P1 win) |
 | 19 Sudden death banner (both on the last life) | ![](screens/19-sudden-death.png) | | `--map 1 --classes 1,2 --frames 60 --banner 3` |
 | 20 Low Gravity banner (polar surprise) | ![](screens/20-low-gravity.png) | | `--map 0 --classes 0,1 --frames 60 --banner 4` |
+| 21 How to Play, page 1 (controls and skills) | ![](screens/21-how-to-play-1.png) | | `--screen 7` (forced) |
+| 22 How to Play, page 2 (guns and surprises) | ![](screens/22-how-to-play-2.png) | | `--screen 7 --page 2` (forced) |
 
 `--wait N` waits N frames between the taps and the holds, so a move can start in the air.
 `--banner N` forces a battle banner (1/2 ring-out, 3 sudden death, 4 low gravity).
+`--page N` picks the How to Play page (1 or 2) with `--screen 7`; `--cursor N` forces the shared menu cursor (title item 0/1).
 
 Snow falls on Shipwreck and Stone Floe (not inside the Ice Cavern), so battle pictures there show
 white dots that move from frame to frame.
 
 Without a monitor, the game LEDs show the same screens as numbers: LD15–LD13 = screen (0 title,
-1 map vote, 2 character select, 3 countdown, 4 battle, 5 pause, 6 result), LD12 = running,
+1 map vote, 2 character select, 3 countdown, 4 battle, 5 pause, 6 result, 7 how to play), LD12 = running,
 LD11–LD0 = held keys. See `docs/board_checklist.md`.

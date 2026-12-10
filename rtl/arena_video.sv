@@ -24,6 +24,13 @@ module arena_video (
     input  wire         crate_visible, crate_falling,
     input  wire [9:0]   crate_x, crate_y,
     input  wire [2:0]   crate_type,
+    // Polar surprises (added by lead)
+    input  wire         crate_golden,           // Golden Fish crate
+    input  wire [1:0]   overcharge,             // gold bullets for this player
+    input  wire [3:0]   crack_index,            // Cracking Ice platform
+    input  wire [1:0]   crack_state,            // 0 solid, 1 cracking, 2 broken
+    input  wire         orca_warning, orca_leaping, orca_left,
+    input  wire signed [11:0] orca_x, orca_y,   // orca centre, world px
     output logic [11:0] rgb
 );
     import penguin_pkg::*;
@@ -248,6 +255,57 @@ module arena_video (
     wire [11:0] crate_color;
     prop_art props (.clk(clk), .parachute(crate_falling), .frame(prop_frame), .u(crate_u), .v(crate_v), .opaque(crate_opaque), .color(crate_color));
 
+    // ---- Polar surprises (lead) -----------------------------------------
+    // Frame counter for the orca's flicking tail and the bubbles.
+    logic [4:0] fx_frames = 5'd0;
+    always_ff @(posedge clk) if (tick) fx_frames <= fx_frames + 5'd1;
+
+    // Orca: 56 x 32 picture at 2 world px per pixel, centred on (orca_x, orca_y).
+    wire signed [12:0] orca_u_w = ($signed(world_x) - (orca_x - 12'sd56)) >>> 1;
+    wire signed [12:0] orca_v_w = ($signed(world_y) - (orca_y - 12'sd32)) >>> 1;
+    wire orca_in = orca_leaping && orca_u_w >= 0 && orca_u_w < 56 && orca_v_w >= 0 && orca_v_w < 32;
+    wire [5:0] orca_u = orca_left ? 6'd55 - orca_u_w[5:0] : orca_u_w[5:0];
+    wire orca_opaque;
+    wire [11:0] orca_color;
+    orca_art orca_picture (.clk(clk), .frame(fx_frames[3]), .u(orca_in ? orca_u : 6'd63),
+        .v(orca_v_w[4:0]), .opaque(orca_opaque), .color(orca_color));
+
+    // Warning in the centre gap (world x 660, sea y 588): a bobbing fin and a
+    // pulsing white / cyan foam line, as in the browser game.
+    wire signed [11:0] gap_dx = world_x - 12'sd660;
+    wire signed [11:0] gap_adx = gap_dx < 0 ? -gap_dx : gap_dx;
+    wire signed [11:0] foam = fx_frames[1] ? 12'sd64 : 12'sd48;
+    wire signed [11:0] fin_top = fx_frames[3] ? 12'sd568 : 12'sd572;
+    wire fin_out = orca_warning && gap_adx < 12'sd10 && world_y >= fin_top && world_y < fin_top + 12'sd18;
+    wire fin_in = gap_adx < 12'sd6 && world_y >= fin_top + 12'sd2 && world_y < fin_top + 12'sd16;
+    wire foam_white = orca_warning && gap_adx < foam && world_y >= 12'sd586 && world_y < 12'sd592;
+    wire foam_cyan = orca_warning && gap_adx < foam + 12'sd12 && world_y >= 12'sd592 && world_y < 12'sd596;
+
+    // Cracking Ice: the chosen platform's top, from just above the surface down.
+    logic signed [11:0] crack_x0, crack_x1, crack_y;
+    always_ff @(posedge clk) begin
+        crack_x0 <= $signed(plat_x0[crack_index*12 +: 12]);
+        crack_x1 <= $signed(plat_x1[crack_index*12 +: 12]);
+        crack_y  <= $signed(plat_y[crack_index*12 +: 12]);
+    end
+    wire crack_area = crack_state != 2'd0 && world_x >= crack_x0 && world_x <= crack_x1 &&
+                      world_y >= crack_y - 12'sd2 && world_y < crack_y + 12'sd40;
+    wire [11:0] crack_u = world_x - crack_x0;
+    wire [11:0] crack_v = world_y - crack_y + 12'sd2;
+    // Jagged X-shaped cracks every 32 px.
+    wire crack_line = crack_u[4:0] == {crack_v[3:0], 1'b0} || crack_u[4:0] == ~{crack_v[3:0], 1'b0};
+
+    logic orca_q, fin_out_q, fin_in_q, foam_white_q, foam_cyan_q;
+    logic crack_area_q, crack_line_q, crack_dither_q;
+    always_ff @(posedge clk) begin
+        orca_q <= orca_in;
+        fin_out_q <= fin_out; fin_in_q <= fin_in;
+        foam_white_q <= foam_white; foam_cyan_q <= foam_cyan;
+        crack_area_q <= crack_area;
+        crack_line_q <= crack_line;
+        crack_dither_q <= world_x[1] ^ world_y[1];
+    end
+
     logic [11:0] px, py;
     logic sprite_a_q, sprite_b_q, gun_a_q, gun_b_q, crate_q;
     logic chilled_a_q, chilled_b_q, hurt_a_q, hurt_b_q;
@@ -340,6 +398,17 @@ module arena_video (
             if (py < 12'sd592) color = 12'h9cd;
         end
         if (wind_q) color = 12'h7cc;
+        // Cracking: cracks flicker (the ice shakes). Broken: dark water over
+        // the platform with pale cracks, and nothing to stand on.
+        if (crack_area_q) begin
+            if (crack_state == 2'd1) begin
+                if (crack_line_q && fx_frames[1]) color = 12'h124;
+                else if (crack_line_q) color = 12'hfff;
+            end else begin
+                if (crack_dither_q) color = 12'h124;
+                if (crack_line_q) color = 12'h5bd;
+            end
+        end
 `ifdef SHOW_PLATFORMS
         if (|plat_q) color = 12'hf0f;
 `endif
@@ -356,7 +425,16 @@ module arena_video (
             else if (floe_v_q < 13'd8) color = 12'h3ad;
             else color = 12'h158;
         end
-        if (crate_q && crate_opaque) color = crate_color;
+        if (crate_q && crate_opaque) begin
+            color = crate_color;
+            // Golden Fish crate: the same picture in gold.
+            if (crate_golden)
+                color = {4'd8 + {1'b0, crate_color[11:9]}, 4'd6 + {1'b0, crate_color[7:5]}, 2'b00, crate_color[3:2]};
+        end
+        if (foam_cyan_q) color = 12'h5ef;
+        if (foam_white_q) color = 12'hfff;
+        if (fin_out_q) color = fin_in_q ? 12'h235 : 12'h012;
+        if (orca_q && orca_opaque) color = orca_color;
         if (sprite_a_q && sprite_opaque_a) begin
             color = sprite_color_a;
             if (chilled_a_q) color = {chilled_channel(sprite_color_a[11:8],4'd7), chilled_channel(sprite_color_a[7:4],4'd15), chilled_channel(sprite_color_a[3:0],4'd15)};
@@ -382,6 +460,7 @@ module arena_video (
                     W_SHOTGUN: color=12'hf74;
                     default: color=12'hfff;
                 endcase
+                if (overcharge[si >= 4]) color = 12'hfd3;   // Golden Fish overcharge
             end
         end
         if (shock_q[0] && px >= player_x_q[0]-12'sd28 && px < player_x_q[0]+12'sd60 && py >= player_y_q[0]+12'sd8 && py < player_y_q[0]+12'sd40) begin

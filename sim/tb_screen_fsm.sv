@@ -33,6 +33,31 @@ module tb_screen_fsm;
     initial begin
         repeat (2) @(negedge clk); reset=0; step_tick();
         expect_screen(SCR_TITLE,"reset enters title");
+        // Title menu: PLAY / HOW TO PLAY (cursor 0 / 1 on result_cursor).
+        if (result_cursor!=0) $fatal(1,"title does not start on PLAY");
+        press(K_DOWN); if (result_cursor!=1) $fatal(1,"title cursor did not move down to HOW TO PLAY");
+        press(6+K_UP); if (result_cursor!=0) $fatal(1,"title cursor did not move back up to PLAY");
+        press(6+K_DOWN); if (result_cursor!=1) $fatal(1,"P2 down did not move the title cursor");
+        keys_held[K_DOWN]=1; repeat(3) step_tick(); keys_held=0;
+        if (result_cursor!=1) $fatal(1,"held title direction repeated without a new press");
+        press(K_SHOOT); expect_screen(SCR_HOW_TO,"Shift on HOW TO PLAY opens How to Play");
+        if (result_cursor!=0) $fatal(1,"How to Play does not start on page 1");
+        press(K_RIGHT); if (result_cursor!=1) $fatal(1,"D did not flip to page 2");
+        press(6+K_LEFT); if (result_cursor!=0) $fatal(1,"P2 Left did not flip back to page 1");
+        press(K_LEFT); if (result_cursor!=1) $fatal(1,"A did not flip the page");
+        press(K_UP); press(K_DASH); expect_screen(SCR_HOW_TO,"other keys do nothing on How to Play");
+        press(K_SHOOT); expect_screen(SCR_TITLE,"Shift on How to Play returns to the title");
+        if (result_cursor!=0) $fatal(1,"title cursor did not reset to PLAY");
+        press(K_DOWN); press(6+K_SHOOT); expect_screen(SCR_HOW_TO,"P2 Shift also opens How to Play");
+        pause_pressed=1; step_tick(); pause_pressed=0;
+        expect_screen(SCR_TITLE,"Esc/P on How to Play returns to the title");
+        if (result_cursor!=0) $fatal(1,"title cursor did not reset to PLAY after Esc");
+        press(K_DOWN); press(K_SHOOT); expect_screen(SCR_HOW_TO,"How to Play opens again");
+        clear_match=1; step_tick(); clear_match=0;
+        expect_screen(SCR_MAP_VOTE,"SW0 leaves How to Play for the map vote");
+        reset=1; step_tick(); reset=0;
+        expect_screen(SCR_TITLE,"reset returns to title from the map vote");
+        // Shift on PLAY (the default item) still starts the match setup.
         press(K_SHOOT); expect_screen(SCR_MAP_VOTE,"title confirm enters map vote");
         press(K_RIGHT); if (cursor_p1!=1) $fatal(1,"P1 map cursor did not move");
         keys_held[K_RIGHT]=1; repeat(3) step_tick(); keys_held=0;
@@ -112,6 +137,7 @@ module tb_screen_fsm;
         press(K_RIGHT); press(K_RIGHT);
         if(result_cursor!=RES_TITLE) $fatal(1,"result title option unreachable");
         press(K_SHOOT); expect_screen(SCR_TITLE,"result title option returns to title");
+        if (result_cursor!=0) $fatal(1,"result title option did not reset the title cursor to PLAY");
         $display("PASS tb_screen_fsm"); $finish;
     end
 endmodule

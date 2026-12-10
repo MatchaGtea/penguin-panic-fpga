@@ -15,7 +15,8 @@ module screen_fsm (
     output wire [1:0]  countdown,
     output wire [1:0]  cursor_p1, cursor_p2,
     output wire [1:0]  ready,
-    output wire [1:0]  result_cursor,   // result choice, or PAUSE_* on the pause screen
+    output wire [1:0]  result_cursor,   // result choice; PAUSE_* on pause; 0 PLAY / 1 HOW TO PLAY on
+                                        // the title; bit 0 = page (0 = 1/2, 1 = 2/2) on How to Play
     output logic       resolve_map,
     output logic       resolve_class
 );
@@ -25,6 +26,9 @@ module screen_fsm (
     logic [1:0] ready_bits, result_choice, count_value;
     logic [5:0] frame_count;
     logic [4:0] result_guard;
+
+    // Title menu items, kept in result_choice while the title is on screen.
+    localparam logic [1:0] TITLE_PLAY = 2'd0, TITLE_HOW_TO = 2'd1;
 
     assign play_enable = (screen == SCR_BATTLE);
     assign countdown = count_value;
@@ -65,10 +69,28 @@ module screen_fsm (
         end else if (tick) begin
             case (screen)
                 SCR_TITLE: begin
+                    // PLAY / HOW TO PLAY: W/S or Up/Down move, Shift confirms.
+                    if (keys_pressed[K_UP] || keys_pressed[K_DOWN] ||
+                        keys_pressed[6+K_UP] || keys_pressed[6+K_DOWN])
+                        result_choice <= (result_choice == TITLE_PLAY) ? TITLE_HOW_TO : TITLE_PLAY;
                     if (keys_pressed[K_SHOOT] || keys_pressed[6+K_SHOOT]) begin
-                        screen <= SCR_MAP_VOTE;
-                        ready_bits <= 0;
+                        if (result_choice == TITLE_HOW_TO) begin
+                            screen <= SCR_HOW_TO;
+                            result_choice <= 2'd0;      // start on page 1
+                        end else begin
+                            screen <= SCR_MAP_VOTE;
+                            ready_bits <= 0;
+                        end
                     end
+                end
+                SCR_HOW_TO: begin
+                    // A/D or Left/Right flip the page; Shift or Esc/P go back to the title.
+                    if (keys_pressed[K_SHOOT] || keys_pressed[6+K_SHOOT] || pause_pressed) begin
+                        screen <= SCR_TITLE;
+                        result_choice <= TITLE_PLAY;
+                    end else if (keys_pressed[K_LEFT] || keys_pressed[K_RIGHT] ||
+                                 keys_pressed[6+K_LEFT] || keys_pressed[6+K_RIGHT])
+                        result_choice <= {1'b0, ~result_choice[0]};
                 end
                 SCR_MAP_VOTE, SCR_CHAR_SELECT: begin
                     if (screen == SCR_MAP_VOTE) begin
@@ -148,7 +170,10 @@ module screen_fsm (
                                     screen <= SCR_MAP_VOTE;
                                     ready_bits <= 0;
                                 end
-                                default: screen <= SCR_TITLE;
+                                default: begin
+                                    screen <= SCR_TITLE;
+                                    result_choice <= TITLE_PLAY;
+                                end
                             endcase
                         end
                     end
@@ -172,12 +197,18 @@ module screen_fsm (
                                     screen <= SCR_MAP_VOTE;
                                     ready_bits <= 0;
                                 end
-                                default: screen <= SCR_TITLE;
+                                default: begin
+                                    screen <= SCR_TITLE;
+                                    result_choice <= TITLE_PLAY;
+                                end
                             endcase
                         end
                     end
                 end
-                default: screen <= SCR_TITLE;
+                default: begin
+                    screen <= SCR_TITLE;
+                    result_choice <= TITLE_PLAY;
+                end
             endcase
         end
     end
