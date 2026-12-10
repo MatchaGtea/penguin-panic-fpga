@@ -208,6 +208,16 @@ def props():
     return {"prop.mem": write_mem("prop.mem", [v for f in flats for v in f], 2)}
 
 
+def orca():
+    """orca.mem: frame * 1792 + v * 56 + u (2 frames, 56 x 32, facing right)."""
+    width, height, rows = load("vfx/orca.png")
+    assert (width, height) == (112, 32)
+    images = [to_12bit(crop(rows, 56 * f, 0, 56, 32)) for f in range(2)]
+    palette, flats = index_images(images)
+    write_palette("orca_pal.mem", [palette], 64)
+    return {"orca.mem": write_mem("orca.mem", [v for f in flats for v in f], 2)}
+
+
 def menus():
     """menu.mem: 3 thumbnails 80 x 60 at 0, 3 portraits 64 x 64 at 14400,
     logo 188 x 132 at 26688, title 160 x 120 at 51504.
@@ -265,7 +275,7 @@ def preview():
 
 def main():
     total = 0
-    for build in (backgrounds, penguins, podium, hud, guns, props, menus):
+    for build in (backgrounds, penguins, podium, hud, guns, props, orca, menus):
         for name, count in build().items():
             total += count * 6
             print(f"{name:12s} {count:7d} pixels  {count * 6 / 1024:7.0f} Kb")

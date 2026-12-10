@@ -68,8 +68,10 @@ module frame_dump;
 
         for (count = 0; count < frames; count = count + 1) skip_frame;
         if ($value$plusargs("SCREEN=%d", forced)) force dut.screen = forced[2:0];
+        // +CURSOR=n: the shared menu cursor (title item, or the How to Play page: 0 = 1/2, 1 = 2/2).
+        if ($value$plusargs("CURSOR=%d", forced)) force dut.result_cursor = forced[1:0];
         // +BANNER=n: show a battle banner (penguin_pkg BAN_*), for the gallery.
-        if ($value$plusargs("BANNER=%d", forced)) force dut.banner = forced[2:0];
+        if ($value$plusargs("BANNER=%d", forced)) force dut.banner = forced[3:0];
         // +WINNER=1 or 2: a finished match for the Result screen (winner 2 lives, loser 0).
         if ($value$plusargs("WINNER=%d", forced)) begin
             force dut.winner = forced[1:0];

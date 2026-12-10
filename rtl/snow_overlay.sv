@@ -6,19 +6,24 @@ module snow_overlay (
     input  wire        clk,
     input  wire        tick,
     input  wire        enable,         // battle screens, outdoor maps
+    input  wire [1:0]  blizzard,       // {to the left, blowing}: snow streams sideways
     input  wire [9:0]  h, v,
     output logic       snow_on,
     output logic [11:0] color
 );
     logic [7:0] frame = 8'd0;
-    always_ff @(posedge clk) if (tick) frame <= frame + 8'd1;
+    logic [8:0] drift = 9'd0;          // extra sideways shift from the Blizzard
+    always_ff @(posedge clk) if (tick) begin
+        frame <= frame + 8'd1;
+        if (blizzard[0]) drift <= blizzard[1] ? drift + 9'd3 : drift - 9'd3;
+    end
 
     wire [8:0] x = h[9:1], y = v[9:1];
 
     // Near layer: 0.5 px per frame down, slow drift right. Far layer: 0.25.
-    wire [8:0] near_x = x - {4'd0, frame[7:3]};
+    wire [8:0] near_x = x - {4'd0, frame[7:3]} + drift;
     wire [7:0] near_y = y[7:0] - {1'b0, frame[7:1]};
-    wire [8:0] far_x  = x + 9'd7;
+    wire [8:0] far_x  = x + 9'd7 + {drift[8], drift[8:1]};
     wire [7:0] far_y  = y[7:0] - {2'b00, frame[7:2]} + 8'd5;
 
     // big = 1: a 2 x 2 flake (near layer), else a single pixel.

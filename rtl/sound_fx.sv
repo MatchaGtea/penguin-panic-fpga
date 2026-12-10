@@ -35,7 +35,7 @@ module sound_fx (
     logic [2:0] last_screen;
     logic [1:0] last_count;
 
-    wire in_menu = screen == SCR_TITLE || screen == SCR_MAP_VOTE || screen == SCR_CHAR_SELECT ||
+    wire in_menu = screen == SCR_TITLE || screen == SCR_HOW_TO || screen == SCR_MAP_VOTE || screen == SCR_CHAR_SELECT ||
                    screen == SCR_PAUSE || screen == SCR_RESULT;
     wire moved = (keys_pressed[K_LEFT] | keys_pressed[K_RIGHT] | keys_pressed[K_UP] |
                   keys_pressed[K_DOWN] | keys_pressed[6+K_LEFT] | keys_pressed[6+K_RIGHT] |

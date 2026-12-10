@@ -40,6 +40,14 @@ module tb_game_scenarios;
         // Walk the real menu flow through the keyboard path: Title -> Map Vote ->
         // Character Select -> Countdown -> Battle.
         require(dut.screen == SCR_TITLE, "power-up starts on the title screen");
+        // The title's second item, HOW TO PLAY: S moves down, Shift opens it, Esc goes back.
+        ps2_press(9'h01B); skip_frame(); ps2_release(9'h01B); skip_frame(); // P1 S
+        ps2_press(9'h012); skip_frame(); ps2_release(9'h012); skip_frame(); // P1 shoot
+        require(dut.screen == SCR_HOW_TO, "title HOW TO PLAY opens the How to Play screen");
+        ps2_press(9'h023); skip_frame(); ps2_release(9'h023); skip_frame(); // P1 D
+        require(dut.result_cursor == 2'd1, "D flips How to Play to page 2");
+        ps2_press(9'h076); skip_frame(); ps2_release(9'h076); skip_frame(); // Esc
+        require(dut.screen == SCR_TITLE, "Esc returns from How to Play to the title");
         ps2_press(9'h012); skip_frame(); ps2_release(9'h012); skip_frame(); // P1 shoot
         require(dut.screen == SCR_MAP_VOTE, "title confirm opens the map vote");
         // Both players confirm in the same frame, then the class screen needs the same.

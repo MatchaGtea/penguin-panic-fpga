@@ -18,6 +18,7 @@ module player_physics (
     input  wire [5:0]   kb_scale,       // 16 = normal weight, smaller = heavier
     input  wire [7:0]   dash_cooldown,
     input  wire         sudden,         // both on the last life: KB at least 100 %
+    input  wire [1:0]   blizzard,       // {to the left, blowing}: Blizzard surprise
     // arena_maps
     input  wire [11:0]  plat_valid, plat_drop,
     input  wire [143:0] plat_x0, plat_x1, plat_y,
@@ -210,6 +211,9 @@ module player_physics (
         if (do_drop && nvy < 16'sd20) nvy = 16'sd20;
 
         nx = x + nvx;
+        // Blizzard: a steady sideways drift, weaker on the ground (browser x0.65).
+        if (blizzard[0])
+            nx = nx + (blizzard[1] ? (grounded ? -16'sd5 : -16'sd8) : (grounded ? 16'sd5 : 16'sd8));
         if (riding && grounded)             // carried by the floe
             nx = nx + $signed({floe_x_next - floe_x, 4'b0});
         if (floe_pushed) begin

@@ -87,7 +87,11 @@ module arena_top (
     wire [2:0] crate_type;
     wire sudden, low_gravity;
     wire [3:0] shake, sound_events;
-    wire [2:0] banner;
+    wire [3:0] banner;
+    wire [1:0] blizzard, overcharge, crack_state;
+    wire golden_crate, crate_golden, orca_warning, orca_leaping, orca_left;
+    wire [3:0] crack_index;
+    wire signed [11:0] orca_x, orca_y;
     wire [23:0] p_x, p_y, shot_kind;
     wire [1:0] p_face, p_visible, p_hurt, p_chilled, p_shockwave, p_flap;
     wire [1:0] p_dash_ready, p_skill_ready;
@@ -107,7 +111,8 @@ module arena_top (
         .has_floe(has_floe), .floe_start_x(floe_start_x), .floe_min_x(floe_min_x),
         .floe_max_x(floe_max_x), .floe_y(floe_y), .floe_w(floe_w), .has_wind(has_wind),
         .wind_x0(wind_x0), .wind_x1(wind_x1), .wind_top(wind_top), .wind_bottom(wind_bottom),
-        .fire(fire), .weapon_id(weapon_id), .want_fire(want_fire), .free_slots(free_slots),
+        .fire(fire), .weapon_id(weapon_id), .overcharge(overcharge),
+        .want_fire(want_fire), .free_slots(free_slots),
         .respawn(respawn), .can_pickup(can_pickup), .running(running),
         .p_x(p_x), .p_y(p_y), .p_face(p_face), .p_visible(p_visible), .p_hurt(p_hurt),
         .p_chilled(p_chilled), .p_shockwave(p_shockwave), .p_flap(p_flap),
@@ -116,16 +121,19 @@ module arena_top (
         .shot_visible(shot_visible), .shot_flash(shot_flash), .shot_right(shot_right),
         .shot_kind(shot_kind), .floe_x(floe_x), .match_over(match_over), .winner(winner),
         .sudden(sudden), .low_gravity(low_gravity), .shake(shake), .banner(banner),
-        .sound_events(sound_events)
+        .sound_events(sound_events), .blizzard(blizzard), .golden_crate(golden_crate),
+        .crack_index(crack_index), .crack_state(crack_state),
+        .orca_warning(orca_warning), .orca_leaping(orca_leaping), .orca_left(orca_left),
+        .orca_x(orca_x), .orca_y(orca_y)
     );
     weapon_system weapons (
         .clk(pixel_clock), .reset(reset || new_match), .tick(tick), .running(running),
-        .crate_rush(sudden), .p_x(p_x), .p_y(p_y), .can_pickup(can_pickup), .respawn(respawn),
+        .crate_rush(sudden), .golden_crate(golden_crate), .p_x(p_x), .p_y(p_y), .can_pickup(can_pickup), .respawn(respawn),
         .want_fire(want_fire), .free_slots(free_slots), .crate_spawn_x(crate_spawn_x),
         .crate_floor_y(crate_floor_y), .crate_slot(crate_slot), .fire(fire),
         .weapon_id(weapon_id), .ammo(ammo), .crate_visible(crate_visible),
         .crate_falling(crate_falling), .crate_x(crate_x), .crate_y(crate_y),
-        .crate_type(crate_type)
+        .crate_type(crate_type), .crate_golden(crate_golden), .overcharge(overcharge)
     );
 
     // ---------------- Video layers --------------------------------------
@@ -161,7 +169,11 @@ module arena_top (
         .shot_x(shot_x), .shot_y(shot_y), .shot_visible(shot_visible),
         .shot_flash(shot_flash), .shot_right(shot_right), .shot_kind(shot_kind),
         .weapon_id(weapon_id), .crate_visible(crate_visible), .crate_falling(crate_falling),
-        .crate_x(crate_x), .crate_y(crate_y), .crate_type(crate_type), .rgb(world_rgb)
+        .crate_x(crate_x), .crate_y(crate_y), .crate_type(crate_type),
+        .crate_golden(crate_golden), .overcharge(overcharge),
+        .crack_index(crack_index), .crack_state(crack_state),
+        .orca_warning(orca_warning), .orca_leaping(orca_leaping), .orca_left(orca_left),
+        .orca_x(orca_x), .orca_y(orca_y), .rgb(world_rgb)
     );
     hud_video hud (
         .clk(pixel_clock), .tick(tick), .h(h), .v(v), .screen(screen),
@@ -182,7 +194,7 @@ module arena_top (
     wire snow_on;
     wire [11:0] snow_rgb;
     snow_overlay snow (
-        .clk(pixel_clock), .tick(tick), .enable(snow_enable),
+        .clk(pixel_clock), .tick(tick), .enable(snow_enable), .blizzard(blizzard),
         .h(h), .v(v), .snow_on(snow_on), .color(snow_rgb)
     );
 

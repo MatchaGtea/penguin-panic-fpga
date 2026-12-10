@@ -39,7 +39,8 @@ module tb_game;
         .floe_max_x(floe_max_x), .floe_y(floe_y), .floe_w(floe_w),
         .has_wind(has_wind), .wind_x0(12'sd0), .wind_x1(12'sd640),
         .wind_top(12'sd0), .wind_bottom(12'sd280),
-        .fire(fire), .weapon_id(6'd0), .want_fire(want_fire), .free_slots(free_slots),
+        .fire(fire), .weapon_id(6'd0), .overcharge(2'b00),
+        .want_fire(want_fire), .free_slots(free_slots),
         .respawn(respawn), .can_pickup(can_pickup), .running(running),
         .p_x(p_x), .p_y(p_y), .p_face(p_face), .p_visible(p_visible), .p_hurt(p_hurt),
         .p_chilled(p_chilled), .p_shockwave(p_shockwave), .p_flap(p_flap),
@@ -168,7 +169,20 @@ module tb_game;
 
     integer near_push, far_push, top, first_top, bullet_before, earlier;
 
+    // Start one polar surprise now (EV_* from penguin_pkg).
+    task surprise(input [2:0] which);
+        begin
+            force dut.events.next_event = which;
+            force dut.events.event_now = 1'b1;
+            frame;
+            force dut.events.event_now = 1'b0;
+            release dut.events.next_event;
+        end
+    endtask
+
     initial begin
+        // Surprises only where a test asks for one.
+        force dut.events.event_now = 1'b0;
         flat_arena;
         repeat (3) @(negedge clk);
         reset = 0;
@@ -296,6 +310,46 @@ module tb_game;
         place(0, 100, 20, 1);
         frames(12);
         check(Y(0) < earlier, "rising wind slows the fall");
+
+        // ---- polar surprises ----
+        flat_arena;
+        restart(CLS_AGILE, CLS_AGILE);
+        place(0, 120, 260, 1); place(1, 500, 260, 0);
+        frames(5);
+        earlier = X(0);
+        surprise(EV_BLIZZARD);
+        frames(30);
+        check(X(0) != earlier && dut.blizzard[0], "blizzard blows a standing penguin sideways");
+        frames(400);
+        earlier = X(0);
+        frames(10);
+        check(X(0) == earlier && !dut.blizzard[0], "the blizzard stops after 7 s");
+
+        restart(CLS_AGILE, CLS_AGILE);
+        place(0, 230, 160, 1);                        // on the drop-through platform (y 220)
+        frames(20);
+        check(Y(0) == 180, "standing on the upper platform before it cracks");
+        surprise(EV_CRACK);
+        frames(90);
+        check(Y(0) == 180 && dut.crack_state == 1, "a cracking platform still holds for 1.6 s");
+        frames(30);
+        check(Y(0) > 200 && dut.crack_state == 2, "the broken platform drops the penguin");
+        frames(280);
+        check(dut.crack_state == 0 && dut.plat_solid[1], "the platform comes back after 4.5 s");
+
+        restart(CLS_AGILE, CLS_AGILE);
+        force dut.orca.from_right = 1'b0;            // leaps left to right from x 410
+        platform(2, 500, 560, 438, 0);                // a ledge on its path
+        place(0, 518, 398, 1);
+        frames(10);
+        earlier = PCT(0);
+        surprise(EV_ORCA);
+        frames(64 + 30);
+        check(PCT(0) >= earlier + 25, "the orca leaping out of the sea hits the penguin (+25 %)");
+        frames(80);
+        check(!dut.orca_leaping && !dut.orca_warning, "the orca goes back into the sea");
+        release dut.orca.from_right;
+        plat_valid[2] = 0;
 
         // ---- falling out, winning, rematch ----
         flat_arena;
