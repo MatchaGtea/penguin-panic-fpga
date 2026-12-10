@@ -1,4 +1,4 @@
-// Title, map vote, character select, countdown, pause and result screens.
+// Title, How to Play, map vote, character select, countdown, pause and result screens.
 // Owner: Pinyapad.
 module menu_video (
     input  wire        clk,
@@ -8,7 +8,9 @@ module menu_video (
     input  wire [1:0]  countdown,
     input  wire [1:0]  cursor_p1, cursor_p2,
     input  wire [1:0]  ready,
-    input  wire [1:0]  result_cursor,
+    input  wire [1:0]  result_cursor,   // also the pause cursor (PAUSE_*), the title cursor
+                                        // (0 PLAY, 1 HOW TO PLAY) and, on How to Play, bit 0 = page
+    input  wire [3:0]  banner,          // BAN_*, drawn over the battle
     input  wire [1:0]  map_id,
     input  wire [1:0]  class_p1, class_p2,
     input  wire [1:0]  winner,
@@ -90,11 +92,8 @@ module menu_video (
         class_length = id == CLS_HIGH_JUMPER ? 5'd11 : 5'd5;
     endfunction
 
-    logic [5:0] title_frames = 6'd0;
-    always_ff @(posedge clk) begin
-        if (tick)
-            title_frames <= screen == SCR_TITLE ? title_frames + 6'd1 : 6'd0;
-    end
+    logic [2:0] blink_frames = 3'd0;        // ring-out banner flash
+    always_ff @(posedge clk) if (tick) blink_frames <= blink_frames + 3'd1;
 
     // The three map and result cards use the same columns.
     wire [1:0] card = x < 9'd114 ? 2'd0 : x < 9'd216 ? 2'd1 : 2'd2;
@@ -135,6 +134,33 @@ module menu_video (
     wire [11:0] player_color = result_right_player ? CORAL : CYAN;
     wire [11:0] result_team = winner == WIN_P1 ? CYAN : winner == WIN_P2 ? CORAL : GOLD;
     wire [7:0] lives_digit = "0" + {6'b0, result_lives};
+
+    // Pause menu: four buttons, 18 high, every 23 rows from y = 82.
+    wire [1:0] pause_row = y < 9'd103 ? 2'd0 : y < 9'd126 ? 2'd1 : y < 9'd149 ? 2'd2 : 2'd3;
+    wire [8:0] pause_top = pause_row == 2'd0 ? 9'd82 : pause_row == 2'd1 ? 9'd105 :
+                           pause_row == 2'd2 ? 9'd128 : 9'd151;
+    wire pause_sel = pause_row == result_cursor;
+
+    // Title menu: two buttons like the pause menu (18 high, 23 apart from y = 146),
+    // then a hint plate underneath. The picture above ends at y = 136.
+    wire title_row = y >= 9'd167;
+    wire [8:0] title_top = title_row ? 9'd169 : 9'd146;
+    wire title_sel = result_cursor == {1'b0, title_row};
+    wire title_button = in_rect(x, y, 9'd94, title_top, 9'd132, 9'd18);
+    wire title_hint = in_rect(x, y, 9'd76, 9'd194, 9'd168, 9'd15);
+
+    // How to Play: bit 0 of the shared cursor is the page.
+    wire howto_page = result_cursor[0];
+
+    // Battle banners: one title line, plus a second line for the alerts.
+    wire banner_alert = banner >= BAN_SUDDEN;
+    wire [11:0] banner_color = banner == BAN_RING_OUT_P1 ? CYAN :
+                               banner == BAN_RING_OUT_P2 ? CORAL :
+                               banner == BAN_SUDDEN ? 12'hf45 :
+                               banner == BAN_ORCA ? 12'h5ef :
+                               banner == BAN_BLIZZARD_L || banner == BAN_BLIZZARD_R ? 12'hbdf :
+                               banner == BAN_GOLD ? 12'hfd5 :
+                               banner == BAN_CRACK ? 12'hf75 : 12'h8fb;
     wire [7:0] count_digit = "0" + {6'b0, countdown};
 
     // Retain only one win pose per class and team in a compact Result ROM.
@@ -196,11 +222,99 @@ module menu_video (
                     art_x = 8'(x - 9'd66);
                     art_y = 8'(y - 9'd4);
                 end
-                if (in_rect(x, y, 9'd96, 9'd138, 9'd128, 9'd17)) begin
-                    base_color = panel(x, y, 9'd96, 9'd138, 9'd128, 9'd17, ICE,
-                                       title_frames[5] ? 12'h28a : CYAN);
-                    text_run = centered(9'd160, 9'd143, 2'd0, 5'd11, "PRESS SHIFT",
-                                        title_frames[5] ? WHITE : PANEL);
+                if (title_button) begin
+                    base_color = panel(x, y, 9'd94, title_top, 9'd132, 9'd18,
+                                       title_sel ? WHITE : EDGE, title_sel ? CYAN : INSET);
+                    if (title_row)
+                        text_run = centered(9'd160, title_top + 9'd5, 2'd0, 5'd11, "HOW TO PLAY",
+                                            title_sel ? PANEL : WHITE);
+                    else
+                        text_run = centered(9'd160, title_top + 9'd5, 2'd0, 5'd4, "PLAY",
+                                            title_sel ? PANEL : WHITE);
+                end else if (title_hint) begin
+                    base_color = panel(x, y, 9'd76, 9'd194, 9'd168, 9'd15, EDGE, PANEL);
+                    text_run = centered(9'd160, 9'd198, 2'd0, 5'd18, "W/S PICK  SHIFT OK", ICE);
+                end
+            end
+            SCR_HOW_TO: begin
+                base_on = 1'b1;
+                base_color = y == 9'd25 || y == 9'd218 || (y == (howto_page ? 9'd108 : 9'd106) && x >= 9'd24 && x < 9'd296) ? EDGE : PANEL;
+                if (y < 9'd24) begin
+                    text_run = centered(9'd160, 9'd6, 2'd1, 5'd17 - {4'b0, howto_page}, howto_page ? "GUNS & SURPRISES" : "CONTROLS & SKILLS", CYAN);
+                end else if (y >= 9'd226) begin
+                    text_run = x < 9'd160 ? line(9'd12, 9'd226, 2'd0, 5'd14, "SHIFT/ESC BACK", WHITE) :
+                                            line(9'd236, 9'd226, 2'd0, 5'd9, howto_page ? "2/2 <A D>" : "1/2 <A D>", GOLD);
+                end else if (!howto_page) begin
+                    // Page 1: P1 keys left, P2 keys right, then the class skills.
+                    if (y >= 9'd32 && y < 9'd40)
+                        text_run = x < 9'd160 ? line(9'd32, 9'd32, 2'd0, 5'd11, "P1 KEYBOARD", CYAN) :
+                                                line(9'd192, 9'd32, 2'd0, 5'd11, "P2 KEYBOARD", CORAL);
+                    else if (y >= 9'd44 && y < 9'd52)
+                        text_run = x < 9'd160 ? line(9'd32, 9'd44, 2'd0, 5'd11, "A/D    MOVE", WHITE) :
+                                                line(9'd192, 9'd44, 2'd0, 5'd11, "< >    MOVE", WHITE);
+                    else if (y >= 9'd56 && y < 9'd64)
+                        text_run = x < 9'd160 ? line(9'd32, 9'd56, 2'd0, 5'd11, "W      JUMP", WHITE) :
+                                                line(9'd192, 9'd56, 2'd0, 5'd11, "UP     JUMP", WHITE);
+                    else if (y >= 9'd68 && y < 9'd76)
+                        text_run = x < 9'd160 ? line(9'd32, 9'd68, 2'd0, 5'd11, "S      DROP", WHITE) :
+                                                line(9'd192, 9'd68, 2'd0, 5'd11, "DOWN   DROP", WHITE);
+                    else if (y >= 9'd80 && y < 9'd88)
+                        text_run = x < 9'd160 ? line(9'd32, 9'd80, 2'd0, 5'd12, "LSHIFT SHOOT", WHITE) :
+                                                line(9'd192, 9'd80, 2'd0, 5'd12, "RSHIFT SHOOT", WHITE);
+                    else if (y >= 9'd92 && y < 9'd100)
+                        text_run = x < 9'd160 ? line(9'd32, 9'd92, 2'd0, 5'd11, "LCTRL  DASH", WHITE) :
+                                                line(9'd192, 9'd92, 2'd0, 5'd11, "RCTRL  DASH", WHITE);
+                    else if (y >= 9'd111 && y < 9'd119)
+                        text_run = centered(9'd160, 9'd111, 2'd0, 5'd18, "S+CTRL BELLY SLIDE", ICE);
+                    else if (y >= 9'd126 && y < 9'd134)
+                        text_run = x < 9'd124 ? line(9'd32, 9'd126, 2'd0, 5'd5, "AGILE", GOLD) :
+                                                line(9'd128, 9'd126, 2'd0, 5'd16, "S+SHIFT SNOWBALL", WHITE);
+                    else if (y >= 9'd138 && y < 9'd146)
+                        text_run = x < 9'd124 ? line(9'd32, 9'd138, 2'd0, 5'd5, "HEAVY", GOLD) :
+                                                line(9'd128, 9'd138, 2'd0, 5'd18, "S+CTRL IN AIR SLAM", WHITE);
+                    else if (y >= 9'd150 && y < 9'd158)
+                        text_run = x < 9'd124 ? line(9'd32, 9'd150, 2'd0, 5'd11, "HIGH JUMPER", GOLD) :
+                                                line(9'd128, 9'd150, 2'd0, 5'd14, "W AGAIN = FLAP", WHITE);
+                    else if (y >= 9'd162 && y < 9'd170)
+                        text_run = line(9'd128, 9'd162, 2'd0, 5'd17, "THEN HOLD = GLIDE", WHITE);
+                    else if (y >= 9'd190 && y < 9'd198)
+                        text_run = centered(9'd160, 9'd190, 2'd0, 5'd19, "KNOCK THE RIVAL OFF", CORAL);
+                    else if (y >= 9'd202 && y < 9'd210)
+                        text_run = centered(9'd160, 9'd202, 2'd0, 5'd16, "THE ICE. 3 LIVES", CORAL);
+                end else begin
+                    // Page 2: crate guns, then the surprises and Sudden Death.
+                    if (y >= 9'd32 && y < 9'd40)
+                        text_run = centered(9'd160, 9'd32, 2'd0, 5'd16, "CRATES GIVE GUNS", GOLD);
+                    else if (y >= 9'd44 && y < 9'd52)
+                        text_run = x < 9'd160 ? line(9'd32, 9'd44, 2'd0, 5'd5, "RAPID", WHITE) :
+                                                line(9'd192, 9'd44, 2'd0, 5'd8, "LAUNCHER", WHITE);
+                    else if (y >= 9'd56 && y < 9'd64)
+                        text_run = x < 9'd160 ? line(9'd32, 9'd56, 2'd0, 5'd5, "HEAVY", WHITE) :
+                                                line(9'd192, 9'd56, 2'd0, 5'd11, "MACHINE GUN", WHITE);
+                    else if (y >= 9'd68 && y < 9'd76)
+                        text_run = x < 9'd160 ? line(9'd32, 9'd68, 2'd0, 5'd4, "RAIL", WHITE) :
+                                                line(9'd192, 9'd68, 2'd0, 5'd7, "SHOTGUN", WHITE);
+                    else if (y >= 9'd84 && y < 9'd92)
+                        text_run = centered(9'd160, 9'd84, 2'd0, 5'd16, "PULSE: UNLIMITED", ICE);
+                    else if (y >= 9'd96 && y < 9'd104)
+                        text_run = centered(9'd160, 9'd96, 2'd0, 5'd19, "BACK WHEN AMMO ENDS", ICE);
+                    else if (y >= 9'd116 && y < 9'd124)
+                        text_run = centered(9'd160, 9'd116, 2'd0, 5'd16, "RANDOM SURPRISES", CORAL);
+                    else if (y >= 9'd128 && y < 9'd136)
+                        text_run = x < 9'd160 ? line(9'd32, 9'd128, 2'd0, 5'd11, "ORCA AMBUSH", CYAN) :
+                                                line(9'd192, 9'd128, 2'd0, 5'd13, "BLIZZARD GUST", CYAN);
+                    else if (y >= 9'd140 && y < 9'd148)
+                        text_run = x < 9'd160 ? line(9'd32, 9'd140, 2'd0, 5'd12, "CRACKING ICE", CYAN) :
+                                                line(9'd192, 9'd140, 2'd0, 5'd11, "LOW GRAVITY", CYAN);
+                    else if (y >= 9'd152 && y < 9'd160)
+                        text_run = x < 9'd160 ? line(9'd32, 9'd152, 2'd0, 5'd11, "GOLDEN FISH", GOLD) :
+                                                line(9'd192, 9'd152, 2'd0, 5'd13, "8S OVERCHARGE", GOLD);
+                    else if (y >= 9'd178 && y < 9'd186)
+                        text_run = centered(9'd160, 9'd178, 2'd0, 5'd12, "SUDDEN DEATH", 12'hf45);
+                    else if (y >= 9'd190 && y < 9'd198)
+                        text_run = centered(9'd160, 9'd190, 2'd0, 5'd17, "BOTH ON LAST LIFE", WHITE);
+                    else if (y >= 9'd202 && y < 9'd210)
+                        text_run = centered(9'd160, 9'd202, 2'd0, 5'd18, "100% KB  CRATES X2", ICE);
                 end
             end
             SCR_MAP_VOTE: begin
@@ -314,10 +428,10 @@ module menu_video (
                     base_color = tile_team;
                 end else if (y >= 9'd199 && y < 9'd215) begin
                     text_run = centered(9'd160, 9'd199, 2'd1, 5'd16, "CHARACTER SELECT", CYAN);
-                end else if (y >= 9'd222) begin
-                    text_run = centered(9'd160, y < 9'd231 ? 9'd222 : 9'd231, 2'd0,
-                                        y < 9'd231 ? 5'd20 : 5'd14,
-                                        y < 9'd231 ? "A/D OR < > TO SELECT" : "SHIFT TO READY", ICE);
+                end else if (y >= 9'd219) begin
+                    // One row per team, like the map vote, so nothing touches the bottom edge.
+                    text_run = x < 9'd160 ? line(9'd12, 9'd223, 2'd0, 5'd12, "P1 A/D+SHIFT", CYAN) :
+                                            line(9'd212, 9'd223, 2'd0, 5'd12, "P2 < >+SHIFT", CORAL);
                 end else if (x >= 9'd110 && x < 9'd210) begin
                     if (y < 9'd25)
                         text_run = centered(9'd160, 9'd6, 2'd1, 5'd2, "VS", ICE);
@@ -342,28 +456,78 @@ module menu_video (
                 end
             end
             SCR_COUNTDOWN: begin
+                // Dark plate so the small label reads over any map.
+                if (in_rect(x, y, 9'd112, 9'd137, 9'd96, 9'd14)) begin
+                    base_on = 1'b1;
+                    base_color = panel(x, y, 9'd112, 9'd137, 9'd96, 9'd14, CYAN, PANEL);
+                end
                 if (y < 9'd139) begin
                     if (countdown == 2'd0)
                         text_run = centered(9'd160, 9'd72, 2'd3, 5'd3, "GO!", CYAN);
                     else
                         text_run = centered(9'd160, 9'd72, 2'd3, 5'd1, count_digit, GOLD);
                 end else begin
-                    text_run = centered(9'd160, 9'd140, 2'd0, 5'd10, "GET READY!", WHITE);
+                    text_run = centered(9'd160, 9'd140, 2'd0, 5'd10, "GET READY!", CYAN);
+                end
+            end
+            SCR_BATTLE: begin
+                if ((banner == BAN_RING_OUT_P1 || banner == BAN_RING_OUT_P2) &&
+                    y >= 9'd46 && y < 9'd70) begin
+                    // Full-width strip, team-coloured edges, large flashing text.
+                    base_on = 1'b1;
+                    base_color = y < 9'd48 || y >= 9'd68 ? banner_color : DARK;
+                    text_run = centered(9'd160, 9'd50, 2'd1, 5'd12,
+                                        banner == BAN_RING_OUT_P1 ? "P1 RING-OUT!" : "P2 RING-OUT!",
+                                        blink_frames[2] ? WHITE : banner_color);
+                end else if (banner_alert &&
+                    in_rect(x, y, 9'd72, 9'd44, 9'd176, banner_alert ? 9'd28 : 9'd17)) begin
+                    base_on = 1'b1;
+                    base_color = panel(x, y, 9'd72, 9'd44, 9'd176, banner_alert ? 9'd28 : 9'd17,
+                                       banner_color, PANEL);
+                    if (y < 9'd58) begin
+                        case (banner)
+                            BAN_RING_OUT_P1: text_run = centered(9'd160, 9'd49, 2'd0, 5'd12, "P1 RING-OUT!", CYAN);
+                            BAN_RING_OUT_P2: text_run = centered(9'd160, 9'd49, 2'd0, 5'd12, "P2 RING-OUT!", CORAL);
+                            BAN_SUDDEN:      text_run = centered(9'd160, 9'd49, 2'd0, 5'd16, "! SUDDEN DEATH !", banner_color);
+                            BAN_ORCA:        text_run = centered(9'd160, 9'd49, 2'd0, 5'd15, "! ORCA AMBUSH !", banner_color);
+                            BAN_BLIZZARD_L,
+                            BAN_BLIZZARD_R:  text_run = centered(9'd160, 9'd49, 2'd0, 5'd17, "! BLIZZARD GUST !", banner_color);
+                            BAN_GOLD:        text_run = centered(9'd160, 9'd49, 2'd0, 5'd15, "! GOLDEN FISH !", banner_color);
+                            BAN_CRACK:       text_run = centered(9'd160, 9'd49, 2'd0, 5'd16, "! CRACKING ICE !", banner_color);
+                            default:         text_run = centered(9'd160, 9'd49, 2'd0, 5'd15, "! LOW GRAVITY !", banner_color);
+                        endcase
+                    end else begin
+                        case (banner)
+                            BAN_SUDDEN:     text_run = centered(9'd160, 9'd60, 2'd0, 5'd18, "100% KB  CRATES X2", WHITE);
+                            BAN_ORCA:       text_run = centered(9'd160, 9'd60, 2'd0, 5'd20, "WATCH THE CENTER GAP", WHITE);
+                            BAN_BLIZZARD_L: text_run = centered(9'd160, 9'd60, 2'd0, 5'd18, "<< POLAR WIND LEFT", WHITE);
+                            BAN_BLIZZARD_R: text_run = centered(9'd160, 9'd60, 2'd0, 5'd19, "POLAR WIND RIGHT >>", WHITE);
+                            BAN_GOLD:       text_run = centered(9'd160, 9'd60, 2'd0, 5'd19, "8S OVERCHARGE CRATE", WHITE);
+                            BAN_CRACK:      text_run = centered(9'd160, 9'd60, 2'd0, 5'd16, "PLATFORM BREAKS!", WHITE);
+                            default:        text_run = centered(9'd160, 9'd60, 2'd0, 5'd17, "AURORA: HALF PULL", WHITE);
+                        endcase
+                    end
                 end
             end
             SCR_PAUSE: begin
                 base_on = h[0] ^ v[0];
                 base_color = 12'h000;
-                if (in_rect(x, y, 9'd78, 9'd80, 9'd164, 9'd83)) begin
+                if (in_rect(x, y, 9'd78, 9'd50, 9'd164, 9'd140)) begin
                     base_on = 1'b1;
-                    base_color = panel(x, y, 9'd78, 9'd80, 9'd164, 9'd83, CYAN, PANEL);
-                    if (y < 9'd111) begin
-                        text_run = centered(9'd160, 9'd91, 2'd1, 5'd6, "PAUSED", WHITE);
-                    end else if (in_rect(x, y, 9'd94, 9'd117, 9'd132, 9'd20)) begin
-                        base_color = panel(x, y, 9'd94, 9'd117, 9'd132, 9'd20, WHITE, CYAN);
-                        text_run = centered(9'd160, 9'd123, 2'd0, 5'd6, "RESUME", PANEL);
-                    end else if (y >= 9'd141) begin
-                        text_run = centered(9'd160, 9'd145, 2'd0, 5'd8, "ESC OR P", ICE);
+                    base_color = panel(x, y, 9'd78, 9'd50, 9'd164, 9'd140, CYAN, PANEL);
+                    if (y < 9'd78) begin
+                        text_run = centered(9'd160, 9'd58, 2'd1, 5'd6, "PAUSED", WHITE);
+                    end else if (in_rect(x, y, 9'd94, pause_top, 9'd132, 9'd18)) begin
+                        base_color = panel(x, y, 9'd94, pause_top, 9'd132, 9'd18,
+                                           pause_sel ? WHITE : EDGE, pause_sel ? CYAN : INSET);
+                        case (pause_row)
+                            PAUSE_RESUME:  text_run = centered(9'd160, pause_top + 9'd5, 2'd0, 5'd6, "RESUME", pause_sel ? PANEL : WHITE);
+                            PAUSE_RESTART: text_run = centered(9'd160, pause_top + 9'd5, 2'd0, 5'd7, "RESTART", pause_sel ? PANEL : WHITE);
+                            PAUSE_MAP:     text_run = centered(9'd160, pause_top + 9'd5, 2'd0, 5'd10, "MAP SELECT", pause_sel ? PANEL : WHITE);
+                            default:       text_run = centered(9'd160, pause_top + 9'd5, 2'd0, 5'd5, "TITLE", pause_sel ? PANEL : WHITE);
+                        endcase
+                    end else if (y >= 9'd174) begin
+                        text_run = centered(9'd160, 9'd177, 2'd0, 5'd18, "W/S PICK  SHIFT OK", ICE);
                     end
                 end
             end
@@ -481,7 +645,7 @@ module menu_video (
         visible_q <= visible;
         base_on_q <= base_on;
         base_color_q <= base_color;
-        title_bg_q <= screen == SCR_TITLE && !in_rect(x, y, 9'd96, 9'd138, 9'd128, 9'd17);
+        title_bg_q <= screen == SCR_TITLE && !title_button && !title_hint;
         scenic_q <= scenic_on;
         art_on_q <= art_on;
         tile_on_q <= tile_on;

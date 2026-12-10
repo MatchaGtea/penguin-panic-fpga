@@ -20,6 +20,7 @@ module arena_game (
     // weapon_system
     input  wire [1:0]   fire,
     input  wire [5:0]   weapon_id,
+    input  wire [1:0]   overcharge,     // Golden Fish: this player's hits push 1.375 x
     output wire [1:0]   want_fire,
     output wire [5:0]   free_slots,
     output wire [1:0]   respawn,        // lost a life: back to Pulse
@@ -39,7 +40,19 @@ module arena_game (
     output wire signed [11:0] floe_x,
     // result
     output wire         match_over,
-    output wire [1:0]   winner
+    output wire [1:0]   winner,
+    // match_events: sudden death, surprises, hitstop, shake, banners, sound
+    output wire         sudden,
+    output wire         low_gravity,
+    output wire [3:0]   shake,
+    output wire [3:0]   banner,
+    output wire [3:0]   sound_events,   // {alert, ring-out, heavy hit, hit}
+    output wire [1:0]   blizzard,       // {to the left, blowing}
+    output wire         golden_crate,   // Golden Fish begins: weapon_system makes a gold crate
+    output wire [3:0]   crack_index,    // Cracking Ice: platform and state for the picture
+    output wire [1:0]   crack_state,
+    output wire         orca_warning, orca_leaping, orca_left,
+    output wire signed [11:0] orca_x, orca_y
 );
     import penguin_pkg::*;
 
@@ -48,16 +61,73 @@ module arena_game (
     assign winner = !match_over ? WIN_NONE :
                     (p_lives == 0) ? WIN_DRAW :
                     (p_lives[1:0] == 0) ? WIN_P2 : WIN_P1;
-    assign running = play_enable && !match_over;
+    // Hitstop holds every game block (physics, bullets, weapons, camera).
+    wire live = play_enable && !match_over;
+    wire freeze;
+    assign running = live && !freeze;
     wire update = tick && running;
+    wire [4:0] ev_start;
+    wire [7:0] random;
+    wire [1:0] vulnerable;
 
-    wire [1:0] ring_out, snowball, slot_free, face_next, vulnerable;
+    match_events events (
+        .clk(clk), .clear(clear), .tick(tick), .live(live),
+        .p_lives(p_lives), .p_percent(p_percent), .freeze(freeze),
+        .low_gravity(low_gravity), .blizzard(blizzard), .ev_start(ev_start), .random(random),
+        .sudden(sudden), .shake(shake), .banner(banner),
+        .ev_hit(sound_events[0]), .ev_heavy(sound_events[1]),
+        .ev_ring_out(sound_events[2]), .ev_alert(sound_events[3])
+    );
+
+    // ---------------- Polar surprises ---------------------------------
+    assign golden_crate = update && ev_start[EV_GOLD];
+
+    wire [11:0] broken;
+    crack_ice crack (
+        .clk(clk), .clear(clear), .update(update), .start(ev_start[EV_CRACK]),
+        .random(random[3:0]), .plat_valid(plat_valid), .plat_drop(plat_drop),
+        .broken(broken), .index(crack_index), .state(crack_state)
+    );
+    // Registered so the broken platform adds nothing to the landing test path.
+    logic [11:0] plat_solid;
+    always_ff @(posedge clk) plat_solid <= plat_valid & ~broken;
+
+    wire [1:0] orca_hit, orca_push_right;
+    orca_event orca (
+        .clk(clk), .clear(clear), .update(update), .start(ev_start[EV_ORCA]),
+        .from_right(random[4]), .p_x(p_x), .p_y(p_y), .vulnerable(vulnerable),
+        .warning(orca_warning), .leaping(orca_leaping), .orca_x(orca_x), .orca_y(orca_y),
+        .moving_left(orca_left), .hit(orca_hit), .hit_right(orca_push_right)
+    );
+
+    wire [1:0] ring_out, snowball, slot_free, face_next;
     wire [1:0] flap_now, slam_now, slide_live, slide_can_push, slide_connected, floe_pushed;
     wire signed [11:0] floe_x_next;
     wire [23:0] bullet_kb, imp_kb;
     wire [15:0] bullet_lift, bullet_pct, imp_lift, imp_pct;
     wire [11:0] bullet_stun, imp_stun;
     wire [1:0]  bullet_chill, imp_chill;
+
+    // The push each player feels next frame: combat_rules' hit, 1.375 x when the
+    // rival has Golden Fish overcharge, or the orca's (kb 380, lift 175, +25 %,
+    // 0.34 s in the browser game). One register: combat_rules holds its result
+    // for the whole frame, so physics still reads it at the next update.
+    logic [23:0] push_kb;
+    logic [15:0] push_lift, push_pct;
+    logic [11:0] push_stun;
+    logic [1:0]  push_chill;
+    always_ff @(posedge clk) begin
+        for (int t = 0; t < 2; t++) begin : push
+            logic signed [11:0] kb;
+            kb = $signed(imp_kb[t*12 +: 12]);
+            if (overcharge[1 - t]) kb = kb + (kb >>> 2) + (kb >>> 3);
+            push_kb[t*12 +: 12] <= orca_hit[t] ? (orca_push_right[t] ? 12'sd203 : -12'sd203) : kb;
+            push_lift[t*8 +: 8] <= orca_hit[t] ? 8'd93 : imp_lift[t*8 +: 8];
+            push_pct[t*8 +: 8] <= orca_hit[t] ? imp_pct[t*8 +: 8] + 8'd25 : imp_pct[t*8 +: 8];
+            push_stun[t*6 +: 6] <= orca_hit[t] ? 6'd20 : imp_stun[t*6 +: 6];
+            push_chill[t] <= imp_chill[t] && !orca_hit[t];
+        end
+    end
 
     assign respawn = ring_out;
     assign can_pickup = vulnerable;
@@ -81,14 +151,16 @@ module arena_game (
             .pellets(), .capacity()
         );
         wire [10:0] recoil_scaled = (recoil * kb_scale) >> 4;
+        // Low Gravity Aurora: half the pull (the browser game uses 0.52).
+        wire [3:0] gravity_now = low_gravity ? gravity >> 1 : gravity;
 
         player_physics body (
             .clk(clk), .clear(clear), .update(update), .is_p2(IS_P2),
             .held(keys_held[i*6 +: 6]), .pressed(keys_pressed[i*6 +: 6]),
             .class_id(class_id), .walk_max(walk_max), .jump_vel(jump_vel),
-            .air_jump_vel(air_jump_vel), .gravity(gravity), .max_fall(max_fall),
+            .air_jump_vel(air_jump_vel), .gravity(gravity_now), .max_fall(max_fall),
             .glide_fall(glide_fall), .kb_scale(kb_scale), .dash_cooldown(dash_cooldown),
-            .plat_valid(plat_valid), .plat_drop(plat_drop),
+            .sudden(sudden), .blizzard(blizzard), .plat_valid(plat_solid), .plat_drop(plat_drop),
             .plat_x0(plat_x0), .plat_x1(plat_x1), .plat_y(plat_y),
             .spawn_x($signed(spawn_x[i*12 +: 12])), .spawn_y($signed(spawn_y[i*12 +: 12])),
             .kill_left(kill_left), .kill_right(kill_right), .kill_bottom(kill_bottom),
@@ -96,9 +168,9 @@ module arena_game (
             .floe_y(floe_y), .floe_w(floe_w), .floe_pushed(floe_pushed[i]),
             .has_wind(has_wind), .wind_x0(wind_x0), .wind_x1(wind_x1),
             .wind_top(wind_top), .wind_bottom(wind_bottom),
-            .imp_kb($signed(imp_kb[i*12 +: 12])), .imp_lift(imp_lift[i*8 +: 8]),
-            .imp_pct(imp_pct[i*8 +: 8]), .imp_stun(imp_stun[i*6 +: 6]),
-            .imp_chill(imp_chill[i]), .slide_connected(slide_connected[i]),
+            .imp_kb($signed(push_kb[i*12 +: 12])), .imp_lift(push_lift[i*8 +: 8]),
+            .imp_pct(push_pct[i*8 +: 8]), .imp_stun(push_stun[i*6 +: 6]),
+            .imp_chill(push_chill[i]), .slide_connected(slide_connected[i]),
             .fired(fire[i]), .fire_recoil(recoil_scaled[7:0]), .slot_free(slot_free[i]),
             .px(p_x[i*12 +: 12]), .py(p_y[i*12 +: 12]),
             .face(p_face[i]), .face_next(face_next[i]),

@@ -1,5 +1,5 @@
 module tb_weapon_system;
-    logic clk=0, reset=1, tick=0, running=1;
+    logic clk=0, reset=1, tick=0, running=1, crate_rush=0, golden_crate=0;
     logic [23:0] p_x=0, p_y=0;
     logic [1:0] can_pickup=0, respawn=0, want_fire=0;
     logic [5:0] free_slots=0;
@@ -10,6 +10,8 @@ module tb_weapon_system;
     wire [11:0] ammo;
     wire crate_visible, crate_falling;
     wire [9:0] crate_x, crate_y;
+    wire crate_golden;
+    wire [1:0] overcharge;
     weapon_system dut (.*);
     always #5 clk=~clk;
 
@@ -93,6 +95,26 @@ module tb_weapon_system;
         tick=1; repeat(20) @(posedge clk); tick=0;
         if (crate_visible!==paused_visible || crate_falling!==paused_falling || crate_y!==paused_y)
             $fatal(1,"paused crate state changed unexpectedly");
+        // Golden Fish: a gold crate comes at once; the player who takes it is
+        // overcharged for 480 frames (Pulse gap 13 -> 6 frames).
+        running=1; want_fire=0; can_pickup=0; p_x=0; p_y=0;
+        while (crate_visible) frame();
+        golden_crate=1; frame(); golden_crate=0;
+        frame();
+        if (!crate_visible || !crate_golden) $fatal(1,"Golden Fish did not drop a gold crate at once");
+        can_pickup=2'b10;
+        p_x={ {2'b00,crate_x}, 12'd0 }; p_y={ {2'b00,crate_y}, 12'd0 };
+        frame();
+        if (crate_visible || crate_golden || overcharge!=2'b10) $fatal(1,"gold crate did not overcharge P2");
+        can_pickup=0;
+        while (weapon_id[5:3]!=0) begin want_fire=2'b10; free_slots=6'b111000; frame(); end
+        want_fire=0; repeat(20) frame();
+        want_fire=2'b10; #1; if (!fire[1]) $fatal(1,"overcharged P2 cannot fire");
+        frame(); want_fire=0; repeat(5) frame();
+        want_fire=2'b10; #1; if (!fire[1]) $fatal(1,"overcharge did not shorten the Pulse gap");
+        want_fire=0;
+        repeat(480) frame();
+        if (overcharge!=0) $fatal(1,"overcharge did not end after 8 s");
         $display("PASS tb_weapon_system"); $finish;
     end
 endmodule

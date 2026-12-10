@@ -17,6 +17,8 @@ module player_physics (
     input  wire [7:0]   max_fall, glide_fall,
     input  wire [5:0]   kb_scale,       // 16 = normal weight, smaller = heavier
     input  wire [7:0]   dash_cooldown,
+    input  wire         sudden,         // both on the last life: KB at least 100 %
+    input  wire [1:0]   blizzard,       // {to the left, blowing}: Blizzard surprise
     // arena_maps
     input  wire [11:0]  plat_valid, plat_drop,
     input  wire [143:0] plat_x0, plat_x1, plat_y,
@@ -209,6 +211,9 @@ module player_physics (
         if (do_drop && nvy < 16'sd20) nvy = 16'sd20;
 
         nx = x + nvx;
+        // Blizzard: a steady sideways drift, weaker on the ground (browser x0.65).
+        if (blizzard[0])
+            nx = nx + (blizzard[1] ? (grounded ? -16'sd5 : -16'sd8) : (grounded ? 16'sd5 : 16'sd8));
         if (riding && grounded)             // carried by the floe
             nx = nx + $signed({floe_x_next - floe_x, 4'b0});
         if (floe_pushed) begin
@@ -349,6 +354,8 @@ module player_physics (
             end else if (hurt_t != 0) begin
                 hurt_t <= hurt_t - 6'd1;
             end
+            // Sudden death: raise the percent register only (not the motion path).
+            if (sudden && !got_hit && percent < 8'd100) percent <= 8'd100;
             chill_t <= (got_hit && imp_chill) ? CHILL_FRAMES :
                        chill_t != 0 ? chill_t - 7'd1 : 7'd0;
         end

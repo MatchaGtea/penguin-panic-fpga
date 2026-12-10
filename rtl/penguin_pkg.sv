@@ -27,11 +27,25 @@ package penguin_pkg;
     localparam logic [2:0] SCR_TITLE = 3'd0, SCR_MAP_VOTE = 3'd1,
                            SCR_CHAR_SELECT = 3'd2, SCR_COUNTDOWN = 3'd3,
                            SCR_BATTLE = 3'd4, SCR_PAUSE = 3'd5,
-                           SCR_RESULT = 3'd6;
+                           SCR_RESULT = 3'd6, SCR_HOW_TO = 3'd7;
 
     // ---- Result screen cursor --------------------------------------------
     localparam logic [1:0] RES_REMATCH = 2'd0, RES_CHOOSE_AGAIN = 2'd1,
                            RES_TITLE = 2'd2;
+
+    // ---- Pause menu cursor (shares the result_cursor port) -----------------
+    localparam logic [1:0] PAUSE_RESUME = 2'd0, PAUSE_RESTART = 2'd1,
+                           PAUSE_MAP = 2'd2, PAUSE_TITLE = 2'd3;
+
+    // ---- Battle banners (match_events -> menu_video) -----------------------
+    localparam logic [3:0] BAN_NONE = 4'd0, BAN_RING_OUT_P1 = 4'd1,
+                           BAN_RING_OUT_P2 = 4'd2, BAN_SUDDEN = 4'd3,
+                           BAN_LOW_GRAVITY = 4'd4, BAN_ORCA = 4'd5,
+                           BAN_BLIZZARD_L = 4'd6, BAN_BLIZZARD_R = 4'd7,
+                           BAN_GOLD = 4'd8, BAN_CRACK = 4'd9;
+    // Polar surprises (match_events), the order of the browser game's list.
+    localparam logic [2:0] EV_ORCA = 3'd0, EV_BLIZZARD = 3'd1, EV_GOLD = 3'd2,
+                           EV_CRACK = 3'd3, EV_LOW_GRAVITY = 3'd4;
 
     // ---- Maps and classes -------------------------------------------------
     localparam logic [1:0] MAP_SHIPWRECK = 2'd0, MAP_STONE_FLOE = 2'd1,

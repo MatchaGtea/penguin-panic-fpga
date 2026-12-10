@@ -9,7 +9,7 @@ module tb_game_scenarios;
     wire [15:0] LED;
     integer frames = 0;
 
-    arena_top dut (.CLK100MHZ(CLK100MHZ), .SW(1'b0), .PS2_CLK(ps2_clk), .PS2_DATA(ps2_data),
+    arena_top dut (.CLK100MHZ(CLK100MHZ), .SW(2'b00), .PS2_CLK(ps2_clk), .PS2_DATA(ps2_data),
                    .VGA_R(VGA_R), .VGA_G(VGA_G), .VGA_B(VGA_B), .VGA_HS(VGA_HS), .VGA_VS(VGA_VS),
                    .LED(LED));
     always #5 CLK100MHZ = !CLK100MHZ;
@@ -40,6 +40,14 @@ module tb_game_scenarios;
         // Walk the real menu flow through the keyboard path: Title -> Map Vote ->
         // Character Select -> Countdown -> Battle.
         require(dut.screen == SCR_TITLE, "power-up starts on the title screen");
+        // The title's second item, HOW TO PLAY: S moves down, Shift opens it, Esc goes back.
+        ps2_press(9'h01B); skip_frame(); ps2_release(9'h01B); skip_frame(); // P1 S
+        ps2_press(9'h012); skip_frame(); ps2_release(9'h012); skip_frame(); // P1 shoot
+        require(dut.screen == SCR_HOW_TO, "title HOW TO PLAY opens the How to Play screen");
+        ps2_press(9'h023); skip_frame(); ps2_release(9'h023); skip_frame(); // P1 D
+        require(dut.result_cursor == 2'd1, "D flips How to Play to page 2");
+        ps2_press(9'h076); skip_frame(); ps2_release(9'h076); skip_frame(); // Esc
+        require(dut.screen == SCR_TITLE, "Esc returns from How to Play to the title");
         ps2_press(9'h012); skip_frame(); ps2_release(9'h012); skip_frame(); // P1 shoot
         require(dut.screen == SCR_MAP_VOTE, "title confirm opens the map vote");
         // Both players confirm in the same frame, then the class screen needs the same.

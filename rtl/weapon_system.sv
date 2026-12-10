@@ -1,6 +1,8 @@
 // Handles firing, ammunition, randomized weapon crates, and pickups.
 module weapon_system (
     input wire clk, input wire reset, input wire tick, input wire running,
+    input wire crate_rush,              // sudden death: the next crate comes twice as fast
+    input wire golden_crate,            // Golden Fish surprise: one gold crate now
     input wire [23:0] p_x, p_y,
     input wire [1:0] can_pickup, respawn, want_fire,
     input wire [5:0] free_slots,
@@ -11,7 +13,9 @@ module weapon_system (
     output wire [11:0] ammo,
     output logic crate_visible, crate_falling,
     output logic [9:0] crate_x, crate_y,
-    output logic [2:0] crate_type
+    output logic [2:0] crate_type,
+    output logic crate_golden,          // the crate on screen is gold
+    output wire [1:0] overcharge        // 8 s after a gold crate: fire 2 x faster, hits push harder
 );
     import penguin_pkg::*;
     logic [2:0] weapon_p1, weapon_p2;
@@ -21,10 +25,17 @@ module weapon_system (
     logic [15:0] random_state = 16'h1ACE;
     logic [9:0] crate_timer, crate_delay, ground_timer, crate_floor;
     logic spawn_pending;
+    logic [8:0] charge1, charge2;       // Golden Fish overcharge frames left
+    assign overcharge = {charge2 != 0, charge1 != 0};
+    localparam logic [8:0] CHARGE_FRAMES = 9'd480;
+
     wire [5:0] gap1, gap2, cap1, cap2;
     wire [2:0] pellet1, pellet2;
     wire [5:0] gap1_eff = (gap1 == 0) ? 6'd1 : gap1;
     wire [5:0] gap2_eff = (gap2 == 0) ? 6'd1 : gap2;
+    // Overcharged: half the gap between shots (browser 1.8 x rate of fire).
+    wire [5:0] gap1_now = charge1 != 0 && gap1_eff > 6'd1 ? gap1_eff >> 1 : gap1_eff;
+    wire [5:0] gap2_now = charge2 != 0 && gap2_eff > 6'd1 ? gap2_eff >> 1 : gap2_eff;
     wire [5:0] crate_capacity;
 
     assign weapon_id = {weapon_p2, weapon_p1};
@@ -93,13 +104,16 @@ module weapon_system (
             crate_timer<=0; crate_delay<=10'd227; ground_timer<=0; crate_floor<=0;
             spawn_pending<=0; crate_slot<=0; crate_visible<=0; crate_falling<=0;
             crate_x<=0; crate_y<=0; crate_type<=W_RAPID;
+            crate_golden<=0; charge1<=0; charge2<=0;
         end else begin
-            if (respawn[0]) begin weapon_p1<=W_PULSE; ammo_p1<=0; cooldown1<=0; end
-            if (respawn[1]) begin weapon_p2<=W_PULSE; ammo_p2<=0; cooldown2<=0; end
+            if (respawn[0]) begin weapon_p1<=W_PULSE; ammo_p1<=0; cooldown1<=0; charge1<=0; end
+            if (respawn[1]) begin weapon_p2<=W_PULSE; ammo_p2<=0; cooldown2<=0; charge2<=0; end
             if (tick && running) begin
+                if (charge1 != 0 && !respawn[0]) charge1 <= charge1 - 9'd1;
+                if (charge2 != 0 && !respawn[1]) charge2 <= charge2 - 9'd1;
                 if (!respawn[0]) begin
                     if (fire[0]) begin
-                        cooldown1<=gap1_eff-1'b1;
+                        cooldown1<=gap1_now-1'b1;
                         if (ammo_p1!=0) begin
                             if (ammo_p1==1) begin weapon_p1<=W_PULSE; ammo_p1<=0; end
                             else ammo_p1<=ammo_p1-1'b1;
@@ -108,7 +122,7 @@ module weapon_system (
                 end
                 if (!respawn[1]) begin
                     if (fire[1]) begin
-                        cooldown2<=gap2_eff-1'b1;
+                        cooldown2<=gap2_now-1'b1;
                         if (ammo_p2!=0) begin
                             if (ammo_p2==1) begin weapon_p2<=W_PULSE; ammo_p2<=0; end
                             else ammo_p2<=ammo_p2-1'b1;
@@ -119,17 +133,27 @@ module weapon_system (
                     if (spawn_pending) begin
                         crate_x<=crate_spawn_x; crate_floor<=crate_floor_y; crate_y<=10'd20;
                         crate_visible<=1; crate_falling<=1; spawn_pending<=0; ground_timer<=0;
-                    end else if (crate_timer+1'b1>=crate_delay) begin
+                    end else if (golden_crate || crate_timer+{9'd0,crate_rush}+1'b1>=crate_delay) begin
+                        // Golden Fish: a crate drops at once (the current one turns gold).
+                        if (golden_crate) crate_golden<=1;
                         crate_slot<=pick_of_six(random_state[7:0]);
                         crate_type<=weapon_from_random(random_state[15:8],weapon_p1,weapon_p2);
                         spawn_pending<=1; crate_timer<=0;
-                    end else crate_timer<=crate_timer+1'b1;
+                    end else crate_timer<=crate_timer+{9'd0,crate_rush}+1'b1;
                 end else if (hit_p1 || hit_p2 || (!crate_falling && ground_timer>=419)) begin
                     // A player can collect a crate while it is still falling.
-                    if (hit_p1) begin weapon_p1<=crate_type; ammo_p1<=crate_capacity; end
-                    else if (hit_p2) begin weapon_p2<=crate_type; ammo_p2<=crate_capacity; end
+                    if (hit_p1) begin
+                        weapon_p1<=crate_type; ammo_p1<=crate_capacity;
+                        if (crate_golden) charge1<=CHARGE_FRAMES;
+                    end else if (hit_p2) begin
+                        weapon_p2<=crate_type; ammo_p2<=crate_capacity;
+                        if (crate_golden) charge2<=CHARGE_FRAMES;
+                    end
+                    crate_golden<=0;
                     crate_visible<=0; crate_falling<=0; ground_timer<=0; crate_timer<=0;
                     crate_delay<=10'd329+{3'b000,random_state[6:0]};
+                end else if (golden_crate) begin
+                    crate_golden<=1;
                 end else if (crate_falling) begin
                     if (crate_y+10'd2>=crate_floor) begin
                         crate_y<=crate_floor; crate_falling<=0; ground_timer<=0;

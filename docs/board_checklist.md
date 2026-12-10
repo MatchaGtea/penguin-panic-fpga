@@ -1,5 +1,11 @@
 # Nexys A7-100T board test checklist
 
+## Status 2026-12-10
+
+The build with the polar surprises and the How to Play screen (`events2_arena_top.bit`, Vivado 2024.2,
+WNS +2.626 ns) was programmed on the board. The lead tried it and found nothing that needs fixing.
+The items below have not been ticked one by one yet.
+
 ## Status 2026-12-09
 
 Done on the board:
@@ -70,7 +76,7 @@ Next steps:
 
 `arena_top` shows its state on the LEDs: LD11–LD0 held keys (same as kbd_test), LD12 running
 (clock locked, out of reset), LD15–LD13 the screen number in binary (LD13 is the lowest bit):
-0 title, 1 map vote, 2 character select, 3 countdown, 4 battle, 5 pause, 6 result.
+0 title, 1 map vote, 2 character select, 3 countdown, 4 battle, 5 pause, 6 result, 7 how to play.
 
 All passed on 2026-12-09:
 
@@ -94,6 +100,16 @@ All passed on 2026-12-09:
 - [ ] Finish a match; confirm winner/result screen.
 - [ ] Rematch with the same map/classes; choose again; return to title.
 - [ ] Toggle SW0 and confirm match reset behavior.
+- [ ] Sound on the audio jack: menu blips, countdown beeps, shots, hits, ring-out whistle, result fanfare. SW1 up mutes.
+- [ ] Pause menu: W/S moves, Shift picks Resume / Restart / Map select / Title; Esc still resumes.
+- [ ] Hitstop and shake: a heavy hit or a ring-out freezes the game for a moment and shakes the view.
+- [ ] Banners: "P1/P2 RING-OUT!", "! SUDDEN DEATH !" when both are on the last life (KB 100 %, crates sooner), "! LOW GRAVITY !" about 20 s into a match (jumps float for 8 s).
+- [ ] Snow falls on Shipwreck and Stone Floe, not in the Ice Cavern.
+- [ ] Title menu: W/S moves between Play and How to Play; How to Play has 2 pages (A/D) and Shift or Esc goes back.
+- [ ] Orca Ambush: warning fin in the centre, then the orca leaps; a hit adds 25 %.
+- [ ] Blizzard Gust: both penguins are pushed sideways for 7 s and the snow slants.
+- [ ] Golden Fish: a gold crate drops; after pickup, gold shots fire faster for 8 s.
+- [ ] Cracking Ice: a platform cracks, breaks, then comes back.
 - [ ] Capture report images for menu, battle HUD, class ability, pause and result in `docs/images/`.
 
 ## Session record

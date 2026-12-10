@@ -10,7 +10,7 @@ module frame_dump;
     wire [15:0] LED;
 
     arena_top dut (
-        .CLK100MHZ(CLK100MHZ), .SW(1'b0), .PS2_CLK(ps2_clk), .PS2_DATA(ps2_data),
+        .CLK100MHZ(CLK100MHZ), .SW(2'b00), .PS2_CLK(ps2_clk), .PS2_DATA(ps2_data),
         .VGA_R(VGA_R), .VGA_G(VGA_G), .VGA_B(VGA_B), .VGA_HS(VGA_HS), .VGA_VS(VGA_VS),
         .LED(LED)
     );
@@ -68,6 +68,15 @@ module frame_dump;
 
         for (count = 0; count < frames; count = count + 1) skip_frame;
         if ($value$plusargs("SCREEN=%d", forced)) force dut.screen = forced[2:0];
+        // +CURSOR=n: the shared menu cursor (title item, or the How to Play page: 0 = 1/2, 1 = 2/2).
+        if ($value$plusargs("CURSOR=%d", forced)) force dut.result_cursor = forced[1:0];
+        // +BANNER=n: show a battle banner (penguin_pkg BAN_*), for the gallery.
+        if ($value$plusargs("BANNER=%d", forced)) force dut.banner = forced[3:0];
+        // +WINNER=1 or 2: a finished match for the Result screen (winner 2 lives, loser 0).
+        if ($value$plusargs("WINNER=%d", forced)) begin
+            force dut.winner = forced[1:0];
+            force dut.p_lives = forced == 2 ? 4'b1000 : 4'b0010;
+        end
 
         // Draw one full frame. Pixel (x, y) reaches the pins 3 clocks later.
         @(negedge dut.pixel_clock);
