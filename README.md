@@ -106,6 +106,52 @@ vivado -mode batch -source scripts/create_project.tcl
 then open `vivado/penguin_panic.xpr` and use Run Synthesis, Run Implementation and Generate Bitstream.
 Connect a VGA monitor, plug a wired USB keyboard into **J5 (USB HOST)**, and keep SW0 down.
 
+## How the modules connect
+
+`arena_top` instantiates every block below; the smaller names inside a block are the modules it instantiates.
+Only the main signals are drawn. `arena_pixel_clock`, `reset_sync` and `vga_timing` serve all blocks, and
+shared constants live in `penguin_pkg`.
+
+```mermaid
+flowchart TD
+    kb([USB keyboard]) --> rx[keyboard_rx] -->|scan code| dec[key_decoder]
+
+    dec -->|keys| fsm[screen_fsm<br/>current screen]
+    dec -->|keys| game
+    fsm -->|cursors| cfg[arena_config<br/>map and classes]
+    cfg -->|map_id| maps[arena_maps<br/>level geometry]
+    cfg -->|classes| game
+    fsm -->|play_enable| game
+    game -->|match_over| fsm
+    maps -->|platforms| game
+    maps -->|crate spawn| weap
+
+    game["arena_game<br/>─────<br/>player_physics · combat_rules · class_table<br/>projectile_system · weapon_table · floe_ctrl<br/>match_events · orca_event · crack_ice"]
+    weap["weapon_system<br/>─────<br/>weapon_table"]
+    game -->|want_fire| weap
+    weap -->|fire, weapon| game
+
+    game -->|positions| cam[arena_camera]
+    cam -->|camera| world
+    game -->|players, shots| world
+    weap -->|crate| world
+    game -->|lives, percent| hud
+    fsm -->|screen| menu
+    game -->|blizzard| snow[snow_overlay]
+    game -->|sound events| snd[sound_fx]
+
+    world["arena_video<br/>─────<br/>arena_art · sprite_art · gun_art<br/>prop_art · orca_art"]
+    hud["hud_video<br/>─────<br/>hud_art · font_rom · weapon_table"]
+    menu["menu_video<br/>─────<br/>menu_art · hud_art · font_rom"]
+
+    menu --> mix{{"arena_top pixel select<br/>menu > HUD > snow > world"}}
+    hud --> mix
+    snow --> mix
+    world --> mix
+    mix --> vga([VGA monitor])
+    snd --> jack([Audio jack])
+```
+
 ## Layout
 
 | Folder | Content |
